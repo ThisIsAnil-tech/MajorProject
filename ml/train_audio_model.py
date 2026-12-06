@@ -220,7 +220,7 @@ def evaluate(probs: np.ndarray, y: np.ndarray, labels: list[str]) -> dict:
     dscore = probs[:, distress_idx].max(1)  # what the app compares with its threshold
     is_distress = np.isin(y, distress_idx)
     r = {
-        "n_windows": int(len(y)),
+        "n_windows": len(y),
         "accuracy": float((pred == y).mean()),
         "macro_f1": float(f1_score(y, pred, average="macro")),
         "confusion_matrix": confusion_matrix(y, pred, labels=range(len(labels))).tolist(),
@@ -248,13 +248,19 @@ def render(test: dict, labels: list[str], counts: dict, tflite_agree: float) -> 
     lines += ["| split | " + " | ".join(labels) + " |", "|---|" + "---|" * len(labels)]
     for k, v in counts.items():
         lines.append(f"| {k} | " + " | ".join(str(v.get(lbl, 0)) for lbl in labels) + " |")
-    lines += ["", f"**Test windows:** {test['n_windows']}  ", f"Accuracy {test['accuracy']:.3f}, macro-F1 {test['macro_f1']:.3f}"]
+    lines += [
+        "",
+        f"**Test windows:** {test['n_windows']}  ",
+        f"Accuracy {test['accuracy']:.3f}, macro-F1 {test['macro_f1']:.3f}",
+    ]
     if "distress_roc_auc" in test:
         lines[-1] += f", distress ROC-AUC {test['distress_roc_auc']:.3f}, AP {test['distress_ap']:.3f}"
     lines += ["", "| class | precision | recall | F1 | support |", "|---|---|---|---|---|"]
     for lbl in labels:
         c = test["per_class"][lbl]
-        lines.append(f"| {lbl} | {c['precision']:.3f} | {c['recall']:.3f} | {c['f1-score']:.3f} | {int(c['support'])} |")
+        lines.append(
+            f"| {lbl} | {c['precision']:.3f} | {c['recall']:.3f} | {c['f1-score']:.3f} | {int(c['support'])} |"
+        )
     lines += ["", "Confusion matrix (rows = true, columns = predicted): " + ", ".join(labels), ""]
     lines += ["    " + str(row) for row in test["confusion_matrix"]]
     lines += ["", "Single-window distress score vs the app's threshold (the app also needs 2 of 3 windows):", ""]
@@ -379,7 +385,9 @@ def main(argv: list[str] | None = None) -> int:
 
     report = render(test, labels, counts, agree)
     (a.out / "report.md").write_text(report)
-    (a.out / "metrics.json").write_text(json.dumps({"test": test, "counts": counts, "tflite_agreement": agree}, indent=2))
+    (a.out / "metrics.json").write_text(
+        json.dumps({"test": test, "counts": counts, "tflite_agreement": agree}, indent=2)
+    )
     print(report)
     print(f"model {len(tfl) / 1024:.0f} KB -> {a.out}/distress_audio_model.tflite + model_config.json")
     print("Copy both files to ml/models/ and rebuild the app.")
