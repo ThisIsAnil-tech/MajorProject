@@ -22,6 +22,22 @@ Start with [`docs/architecture.md`](docs/architecture.md), [`docs/mesh.md`](docs
 [`docs/sos-protocol.md`](docs/sos-protocol.md), [`docs/evaluation.md`](docs/evaluation.md) and
 [`docs/roadmap.md`](docs/roadmap.md).
 
+## Run everything with Docker (easiest)
+
+Needs Docker Desktop (Windows/macOS) or Docker Engine (Linux).
+
+```bash
+docker compose up -d --build
+docker compose exec backend python -m scripts.create_admin "Admin" +919900000000
+```
+
+* Phones (app → Settings → Server URL): `http://<laptop-ip>:8000`
+* Dashboard: http://localhost:8080 (log in with the admin)
+* Logs: `docker compose logs -f backend` · Stop: `docker compose down` (data is kept in the `mongo-data` volume)
+
+Uses safe-for-testing defaults. For a real deployment copy `backend/.env.example` to
+`backend/.env` and set real secrets and `APP_ENV=production`.
+
 ## Backend quick start
 
 ```bash
