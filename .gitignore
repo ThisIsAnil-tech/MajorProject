@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+google-services.json
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# Android
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+captures/
+.idea/
+*.iml
+
+# ML (large artifacts; the shipped .tflite model IS committed)
+ml/data/
+ml/runs/
+*.h5
+*.keras
+*.ckpt
+
+# OS
+.DS_Store
+Thumbs.db
