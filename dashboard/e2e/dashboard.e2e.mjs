@@ -159,6 +159,8 @@ try {
   await page.getByText(/Created “E2E zone/).waitFor();
   const zones = await call("GET", "/api/v1/zones?include_inactive=true", undefined, tourist.access_token);
   check(zones.some((z) => z.name === zoneName && z.polygon.coordinates[0].length === 4), "zone drawn on the map is saved");
+  await page.getByText(/Current risk \d+/).waitFor({ timeout: 20_000 });
+  check(true, "selected zone shows its current risk breakdown");
   await page.screenshot({ path: join(SHOTS, "04-zones.png") });
 
   console.log("stats");

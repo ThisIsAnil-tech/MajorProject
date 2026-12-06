@@ -2,8 +2,8 @@
 
     r(z) = w_h * R_hist + w_w * R_weather + w_n * R_news,   w = (0.25, 0.40, 0.35)
 
-Weights are renormalised over the components that are available. The news
-component arrives in Phase 7; until then it is reported as unavailable.
+Weights are renormalised over the components that are available (e.g. news while
+GDELT has not answered yet).
 A high-risk zone's `min_risk` acts as a floor inside that zone.
 """
 
@@ -15,6 +15,7 @@ import httpx
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.core.config import get_settings
+from app.services.news import news_component
 from app.services.weather import weather_component
 
 WEIGHTS = {"hist": 0.25, "weather": 0.40, "news": 0.35}
@@ -52,10 +53,11 @@ async def zone_at(db: AsyncDatabase, lat: float, lon: float) -> dict | None:
 
 
 async def compute_risk(db: AsyncDatabase, client: httpx.AsyncClient, lat: float, lon: float) -> dict:
+    news, news_detail = await news_component(db, client, lat, lon)
     components: dict[str, int | None] = {
         "hist": await history_component(db, lat, lon),
         "weather": await weather_component(db, client, lat, lon),
-        "news": None,
+        "news": news,
     }
     score, weights = combine(components)
     zone = await zone_at(db, lat, lon)
@@ -69,5 +71,25 @@ async def compute_risk(db: AsyncDatabase, client: httpx.AsyncClient, lat: float,
         "weights_used": weights,
         "zone": None if zone is None else {"id": str(zone["_id"]), "name": zone["name"], "min_risk": zone["min_risk"]},
         "in_high_risk_zone": zone is not None,
+        "news": news_detail,
         "computed_at": datetime.now(UTC),
     }
+
+
+async def refresh_zones_forever(db: AsyncDatabase, client: httpx.AsyncClient) -> None:
+    """Paper §III-B: a backend loop recomputes risk for every registered zone, so the
+    news cache is warm before phones ask. Runs until cancelled."""
+    import asyncio
+    import logging
+
+    log = logging.getLogger(__name__)
+    while True:
+        try:
+            async for z in db.zones.find({"active": True}, {"polygon": 1}):
+                ring = z["polygon"]["coordinates"][0][:-1]
+                lon = sum(p[0] for p in ring) / len(ring)
+                lat = sum(p[1] for p in ring) / len(ring)
+                await compute_risk(db, client, lat, lon)
+        except Exception:
+            log.exception("zone risk refresh failed")
+        await asyncio.sleep(get_settings().zone_refresh_minutes * 60)

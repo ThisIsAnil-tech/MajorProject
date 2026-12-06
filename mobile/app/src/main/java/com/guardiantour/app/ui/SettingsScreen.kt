@@ -76,6 +76,30 @@ fun SettingsScreen(c: AppContainer, onDone: () -> Unit) {
             Switch(checked = meshRelay, onCheckedChange = { meshRelay = it; c.session.meshRelay = it })
         }
 
+        var fieldLog by remember { mutableStateOf(com.guardiantour.app.eval.FieldTest.isOn(ctx)) }
+        var fieldLines by remember { mutableStateOf(com.guardiantour.app.eval.FieldTest.lines(ctx)) }
+        Text("Field test (evaluation)", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Records timings, delivery tiers, battery level and mesh events on this phone for the project evaluation " +
+                "(docs/evaluation.md). No audio is recorded. Export the log and analyse it on a computer.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Field-test logging ($fieldLines entries)", modifier = Modifier.weight(1f))
+            Switch(checked = fieldLog, onCheckedChange = {
+                fieldLog = it; com.guardiantour.app.eval.FieldTest.setOn(ctx, it)
+                fieldLines = com.guardiantour.app.eval.FieldTest.lines(ctx)
+            })
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                com.guardiantour.app.eval.FieldTest.exportIntent(ctx)?.let {
+                    ctx.startActivity(Intent.createChooser(it, "Export field-test log"))
+                }
+            }) { Text("Export log") }
+            OutlinedButton(onClick = { com.guardiantour.app.eval.FieldTest.clear(ctx); fieldLines = 0 }) { Text("Clear log") }
+        }
+
         Text("SMS gateway mode", style = MaterialTheme.typography.titleMedium)
         Text(
             "Turn this on only on the spare phone whose SIM number is the gateway number. It forwards every SOS SMS it receives to the server and sends the alert SMS to tourists' emergency contacts.",

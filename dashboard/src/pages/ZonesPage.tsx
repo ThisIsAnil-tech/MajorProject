@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { CircleMarker, Polygon, Polyline, useMapEvents } from "react-leaflet";
-import { api, ApiError, type User, type Zone, type ZoneIn } from "../api";
+import { api, ApiError, type Risk, type User, type Zone, type ZoneIn } from "../api";
 import { ErrorLine } from "../components";
 import { BaseMap, FitTo, ZoneShapes } from "../map";
 
@@ -12,6 +12,62 @@ function ClickToAdd({ onAdd }: { onAdd: (p: LatLng) => void }) {
 }
 
 const EMPTY = { name: "", description: "", min_risk: 60, active: true };
+
+function centroid(z: Zone): [number, number] {
+  const ring = z.polygon.coordinates[0].slice(0, -1);
+  return [ring.reduce((s, p) => s + p[1], 0) / ring.length, ring.reduce((s, p) => s + p[0], 0) / ring.length];
+}
+
+const COMPONENT_LABEL: Record<string, string> = { hist: "Past incidents", weather: "Weather now", news: "News (last 72 h)" };
+
+/** The zone's current risk (paper Eq. 11) with the news behind it. */
+function ZoneRisk({ zone }: { zone: Zone }) {
+  const [risk, setRisk] = useState<Risk | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    setRisk(null);
+    setError(null);
+    const [lat, lon] = centroid(zone);
+    api.risk(lat, lon).then((r) => live && setRisk(r)).catch((e) => live && setError(String(e.message ?? e)));
+    return () => {
+      live = false;
+    };
+  }, [zone]);
+  if (error) return <ErrorLine error={error} />;
+  if (!risk) return <p className="muted small-text">Loading current risk…</p>;
+  return (
+    <div className="card zone-risk">
+      <h2>
+        Current risk {risk.risk} <span className="muted small-text">/ 100 (floor {zone.min_risk})</span>
+      </h2>
+      <ul className="plain small-text">
+        {(["hist", "weather", "news"] as const).map((k) => (
+          <li key={k}>
+            {COMPONENT_LABEL[k]}: {risk.components[k] ?? "not available"}
+            {risk.weights_used[k] !== undefined && <span className="muted"> · weight {Math.round(risk.weights_used[k] * 100)} %</span>}
+          </li>
+        ))}
+      </ul>
+      {risk.news?.status === "pending" && <p className="muted small-text">News for {risk.news.place.district} is being fetched — check again in a minute.</p>}
+      {risk.news?.headlines && risk.news.headlines.length > 0 && (
+        <>
+          <h3>Recent reports — {risk.news.place.district}</h3>
+          <ul className="plain small-text">
+            {risk.news.headlines.map((h) => (
+              <li key={h.url}>
+                <a href={h.url} target="_blank" rel="noreferrer">
+                  {h.title}
+                </a>{" "}
+                <span className="muted">{h.domain}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
 
 export default function ZonesPage({ me }: { me: User }) {
   const admin = me.role === "admin";
@@ -108,6 +164,7 @@ export default function ZonesPage({ me }: { me: User }) {
           {zones.length === 0 && <li className="muted">No zones yet.</li>}
         </ul>
 
+        {selected && <ZoneRisk zone={selected} />}
         {admin ? (
           <div className="card zone-form">
             <h2>{selected ? "Edit zone" : "New zone"}</h2>

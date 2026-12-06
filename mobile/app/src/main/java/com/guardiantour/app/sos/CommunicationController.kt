@@ -1,5 +1,6 @@
 package com.guardiantour.app.sos
 
+import com.guardiantour.app.eval.FieldLog
 import com.guardiantour.app.data.ApiException
 import com.guardiantour.app.data.SosPayload
 import com.guardiantour.app.protocol.SignedFields
@@ -83,6 +84,7 @@ class CommunicationController(
             // Tier 3 (paper Eq. 9): no internet and no SMS copy has gone out -> mesh.
             val cur = outbox.get(id) ?: continue
             if (mesh != null && cur.smsSentAt == null) {
+                if (cur.meshAt == null) FieldLog.log("mesh_handoff", "sos" to id)
                 mesh.invoke(cur.payload) // idempotent: the router keeps one copy per sos_id
                 if (cur.meshAt == null) {
                     outbox.update(id) { it.copy(meshAt = clock(), sentVia = "MESH") }
@@ -106,6 +108,7 @@ class CommunicationController(
                 else -> "INTERNET"
             }
             outbox.update(id) { it.copy(status = Outbox.SENT, sentVia = via, eventId = eventId, attempts = it.attempts + 1, lastError = null) }
+            FieldLog.log("sos_confirmed", "sos" to id, "via" to via, "duplicate" to duplicate, "attempts" to e.attempts + 1)
             runCatching { onConfirmed(id) }
             true
         } catch (ex: ApiException) {
@@ -118,6 +121,7 @@ class CommunicationController(
                 true
             }
         } catch (ex: Exception) {
+            FieldLog.log("internet_failed", "sos" to id, "error" to (ex.message ?: ex.javaClass.simpleName))
             outbox.update(id) { it.copy(attempts = it.attempts + 1, lastError = "internet: ${ex.message ?: ex.javaClass.simpleName}") }
             false
         }
@@ -139,6 +143,7 @@ class CommunicationController(
         }
         return when (val r = sms.send(number, smsBody(e.payload))) {
             SmsResult.OK -> {
+                FieldLog.log("sms_sent", "sos" to id, "count" to e.smsCount + 1)
                 outbox.update(id) { it.copy(smsSentAt = now, smsCount = it.smsCount + 1, sentVia = "SMS", lastError = null) }
                 true
             }

@@ -236,6 +236,7 @@ class RiskOut(BaseModel):
     weights_used: dict[str, float]
     zone: dict | None
     in_high_risk_zone: bool
+    news: dict | None = None
     computed_at: datetime
 
 

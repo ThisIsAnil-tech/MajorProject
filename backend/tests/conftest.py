@@ -6,6 +6,8 @@ from datetime import UTC, datetime
 
 os.environ["MONGODB_DB"] = "guardiantour_test"
 os.environ["APP_ENV"] = "test"
+os.environ["NEWS_FETCH_INLINE"] = "true"
+os.environ["GDELT_MIN_INTERVAL_S"] = "0"
 
 import httpx  # noqa: E402
 import pytest  # noqa: E402
@@ -20,7 +22,36 @@ from app.routers.risk import get_http  # noqa: E402
 WEATHER = {"default": {"wind_speed_10m": 10.0, "precipitation": 0.0, "visibility": 24000.0}}
 
 
+# Simulated Nominatim answers keyed by the rounded "lat" param; anything else is "unable to geocode".
+PLACES: dict[str, dict] = {}
+# Simulated GDELT: district -> list of articles, or an int status code. Requests are recorded.
+NEWS: dict[str, list[dict] | int] = {}
+GDELT_CALLS: list[str] = []
+
+
+def _fake_nominatim(request: httpx.Request) -> httpx.Response:
+    addr = PLACES.get(request.url.params.get("lat"))
+    if addr is None:
+        return httpx.Response(200, json={"error": "Unable to geocode"})
+    return httpx.Response(200, json={"address": addr})
+
+
+def _fake_gdelt(request: httpx.Request) -> httpx.Response:
+    q = request.url.params.get("query")
+    GDELT_CALLS.append(q)
+    for district, answer in NEWS.items():
+        if f'"{district}"' in q:
+            if isinstance(answer, int):
+                return httpx.Response(answer, text="Please limit requests")
+            return httpx.Response(200, json={"articles": answer})
+    return httpx.Response(200, content=b"")  # GDELT sends an empty body when nothing matches
+
+
 def _fake_open_meteo(request: httpx.Request) -> httpx.Response:
+    if request.url.host == "nominatim.openstreetmap.org":
+        return _fake_nominatim(request)
+    if request.url.host == "api.gdeltproject.org":
+        return _fake_gdelt(request)
     lat = request.url.params.get("latitude")
     if lat == "11.11":
         return httpx.Response(503)

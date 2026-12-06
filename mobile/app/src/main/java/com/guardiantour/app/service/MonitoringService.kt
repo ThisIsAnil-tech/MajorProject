@@ -1,5 +1,7 @@
 package com.guardiantour.app.service
 
+import com.guardiantour.app.eval.FieldLog
+import com.guardiantour.app.eval.FieldTest
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -64,6 +66,8 @@ class MonitoringService : LifecycleService() {
         if (hasLoc) startGps() else MonitorState.flow.update { it.copy(gpsActive = false) }
         startRiskRefresh()
         startDeliveryLoop()
+        startBatterySampling()
+        FieldLog.log("monitoring_start", "audio" to hasMic, "gps" to hasLoc)
         if (container.session.meshRelay) com.guardiantour.app.mesh.MeshService.start(this)
         return START_STICKY
     }
@@ -84,7 +88,9 @@ class MonitoringService : LifecycleService() {
             MonitorState.flow.update {
                 it.copy(lastDistress = w.distress, lastLabel = w.label?.name, lastInferenceMs = ms, threshold = DecisionEngine.threshold(risk))
             }
+            FieldLog.log("inference", "ms" to ms, "p" to (Math.round(w.distress * 1000) / 1000.0), "label" to w.label?.name)
             engine.onWindow(w, risk, android.os.SystemClock.elapsedRealtime())?.let { d ->
+                FieldLog.log("detection", "trigger" to d.trigger.name, "confidence" to d.confidence, "threshold" to DecisionEngine.threshold(risk))
                 container.sosManager.raise(d.trigger, d.confidence)
             }
         }).also { it.start(lifecycleScope) }
@@ -103,7 +109,10 @@ class MonitoringService : LifecycleService() {
                 val zone = container.zones.zoneAt(loc.latitude, loc.longitude)
                 val alert = gps.onFix(GpsAnalyzer.Fix(loc.latitude, loc.longitude, loc.accuracy), inHighRiskZone = zone != null)
                 MonitorState.flow.update { it.copy(gpsActive = true, stillCount = gps.count, inZone = zone?.name, lastFixAccuracyM = loc.accuracy) }
-                if (alert) container.sosManager.raise(Trigger.GPS_STOPPAGE, null)
+                if (alert) {
+                    FieldLog.log("detection", "trigger" to "GPS_STOPPAGE", "zone" to zone?.name)
+                    container.sosManager.raise(Trigger.GPS_STOPPAGE, null)
+                }
             }
         }
         LocationServices.getFusedLocationProviderClient(this).requestLocationUpdates(req, cb, Looper.getMainLooper())
@@ -124,6 +133,14 @@ class MonitoringService : LifecycleService() {
         }
     }
 
+    private var batteryJob: Job? = null
+    private fun startBatterySampling() {
+        if (batteryJob?.isActive == true) return
+        batteryJob = lifecycleScope.launch {
+            while (isActive) { FieldTest.sampleBattery(this@MonitoringService); delay(5 * 60_000L) }
+        }
+    }
+
     private fun startRiskRefresh() {
         if (riskJob?.isActive == true) return
         riskJob = lifecycleScope.launch {
@@ -135,7 +152,8 @@ class MonitoringService : LifecycleService() {
     }
 
     override fun onDestroy() {
-        audio?.stop(); classifier?.close(); riskJob?.cancel(); deliveryJob?.cancel()
+        audio?.stop(); classifier?.close(); riskJob?.cancel(); deliveryJob?.cancel(); batteryJob?.cancel()
+        FieldLog.log("monitoring_stop")
         locationCallback?.let { LocationServices.getFusedLocationProviderClient(this).removeLocationUpdates(it) }
         MonitorState.flow.update { it.copy(running = false, audioActive = false, gpsActive = false) }
         super.onDestroy()

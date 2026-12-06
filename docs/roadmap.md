@@ -9,7 +9,7 @@
 | 4 | GPS analyzer, offline zones, SMS tier + pacing, gateway mode | ✅ done |
 | 5 | Responder dashboard, live updates (WebSocket), SMS to emergency contacts via the gateway phone, statistics, staff admin | ✅ done (FCM push not used: responders use the web dashboard) |
 | 6 | Mesh tier (Nearby Connections, A* relay, store-and-forward) — see [mesh.md](mesh.md) | ✅ done in code + simulation + real-backend test; real multi-phone test in Phase 7 |
-| 7 | Full risk engine (news + history), real-device evaluation, polish | ⬜ |
+| 7 | Full risk engine (news + history), field-test logging + analysis, zone risk panel — see [evaluation.md](evaluation.md) | ✅ done in code + tests; real-device field test is run by the team |
 | — | Deployment, report, demo | ⬜ |
 
 Each phase ends with something that runs and is tested on real hardware where

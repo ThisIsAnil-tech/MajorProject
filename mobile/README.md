@@ -23,6 +23,7 @@ Kotlin + Jetpack Compose, minSdk 26 (Android 8), target 36, compileSdk 37.2.
 | Tier selection internet → SMS (paper Eq. 9), SMS pacing, resend policy | `sos/CommunicationController.kt` |
 | SMS gateway mode: forwards received SOS SMS to the server and sends emergency-contact SMS | `gateway/`, [guide](../docs/sms-gateway.md) |
 | Tier 3 mesh: Nearby Connections, A*-guided next hop (paper Alg. 3 / Eq. 10), store-and-forward, ACKs, relaying for others | `mesh/`, [guide](../docs/mesh.md) |
+| Field-test logging (latency, tiers, battery, inference, mesh) + export | `eval/`, [guide](../docs/evaluation.md) |
 
 ## Build
 

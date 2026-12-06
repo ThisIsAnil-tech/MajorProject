@@ -1,5 +1,6 @@
 package com.guardiantour.app.mesh
 
+import com.guardiantour.app.eval.FieldLog
 import com.guardiantour.app.data.ApiClient
 import com.guardiantour.app.data.SosPayload
 import kotlinx.coroutines.sync.Mutex
@@ -165,6 +166,7 @@ class MeshRouter(
 
     suspend fun onConnected(endpoint: String) {
         lock.withLock { neighbours[endpoint] = Neighbour(seenAt = clock()) }
+        FieldLog.log("mesh_connected", "peer" to endpoint)
         link.send(endpoint, hello().encode())
         // also tell it about deliveries it may be holding copies of
         lock.withLock { held.values.filter { it.acked }.map { it.sosId } }
@@ -174,6 +176,7 @@ class MeshRouter(
 
     suspend fun onDisconnected(endpoint: String) {
         lock.withLock { neighbours.remove(endpoint) }
+        FieldLog.log("mesh_disconnected", "peer" to endpoint)
     }
 
     suspend fun onPacket(from: String, bytes: ByteArray) {
@@ -228,6 +231,7 @@ class MeshRouter(
             val next = p.copy(ttl = p.ttl - 1, path = p.path + nodeId, sos = sos.copy(tier = "MESH", hopCount = sos.hopCount + 1))
             held[sos.sosId] = Held(next, from = from, heldAt = clock())
             persist()
+            FieldLog.log("mesh_received", "sos" to sos.sosId, "hop" to next.sos!!.hopCount, "ttl" to next.ttl)
             true
         }
         if (ackBack) link.send(from, MeshPacket(MeshPacket.ACK, sosId = sos.sosId).encode())
@@ -250,6 +254,7 @@ class MeshRouter(
             true
         }
         if (!spread) return
+        FieldLog.log("mesh_ack", "sos" to sosId)
         onAck(sosId)
         broadcastAck(sosId, except = from)
     }
@@ -289,6 +294,7 @@ class MeshRouter(
             if (!h.own && (hasConnectivity() || !h.smsSent)) {
                 when (uplink.deliver(h.packet.sos!!)) {
                     UplinkResult.DELIVERED -> {
+                        FieldLog.log("mesh_uploaded", "sos" to h.sosId, "hop" to h.packet.sos!!.hopCount)
                         lock.withLock { held[h.sosId] = h.copy(delivered = true, acked = true); delivered++; persist() }
                         onAck(h.sosId)
                         broadcastAck(h.sosId)
@@ -320,6 +326,8 @@ class MeshRouter(
             persist()
             best.key to h.packet.encode()
         }
-        if (link.send(target, bytes)) lock.withLock { relayed++ }
+        val ok = link.send(target, bytes)
+        FieldLog.log("mesh_forward", "sos" to sosId, "to" to target, "ok" to ok)
+        if (ok) lock.withLock { relayed++ }
     }
 }

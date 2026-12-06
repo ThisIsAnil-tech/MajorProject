@@ -27,6 +27,8 @@ jobs:
       - run: pytest -q
         env:
           MONGODB_URI: mongodb://localhost:27017
+      - name: Field-log analysis script
+        run: python -m pytest -q ../evaluation
 
   android:
     runs-on: ubuntu-latest

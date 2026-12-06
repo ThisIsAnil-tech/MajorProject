@@ -1,5 +1,6 @@
 package com.guardiantour.app.sos
 
+import com.guardiantour.app.eval.FieldLog
 import android.content.Context
 import android.os.BatteryManager
 import com.guardiantour.app.data.SosPayload
@@ -51,6 +52,7 @@ class SosManager(
     fun raise(trigger: Trigger, confidence: Int?) {
         if (countdown?.isActive == true) return
         val seconds = if (trigger == Trigger.GPS_STOPPAGE) GPS_COUNTDOWN_S else AUTO_COUNTDOWN_S
+        FieldLog.log("countdown_start", "trigger" to trigger.name, "confidence" to confidence, "seconds" to seconds)
         countdown = scope.launch {
             for (s in seconds downTo 1) {
                 _pending.value = Pending(trigger, confidence, s)
@@ -66,6 +68,7 @@ class SosManager(
     /** The user said they are fine. */
     @Synchronized
     fun cancelCountdown() {
+        if (countdown?.isActive == true) FieldLog.log("countdown_cancelled", "trigger" to _pending.value?.trigger?.name)
         countdown?.cancel()
         countdown = null
         _pending.value = null
@@ -99,6 +102,8 @@ class SosManager(
             createdAt = fields.createdAt, sig = SosCodec.sign(fields, key), batteryPct = battery(),
         )
         outbox.put(Outbox.Entry(payload))
+        FieldLog.log("sos_created", "sos" to payload.sosId, "trigger" to trigger.name, "acc_m" to payload.accuracyM,
+            "gps_fix" to (loc != null), "battery" to payload.batteryPct)
         refresh()
         Notifications.showSent(context, trigger)
         SendWorker.enqueue(context) // guaranteed internet retry, even after the app is killed

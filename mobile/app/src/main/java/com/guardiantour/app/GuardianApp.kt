@@ -116,6 +116,7 @@ class GuardianApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.guardiantour.app.eval.FieldTest.init(this)
         container = AppContainer(this)
         Notifications.createChannels(this)
         if (container.outbox.pending().isNotEmpty()) SendWorker.enqueue(this) // finish anything left from last run

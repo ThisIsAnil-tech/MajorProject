@@ -37,6 +37,18 @@ class Settings(BaseSettings):
     weather_cache_minutes: int = 30
     risk_history_radius_km: float = 5.0
     risk_history_days: int = 365
+    # News component (R_news): GDELT DOC 2.0 for articles, Nominatim (OpenStreetMap) for place names
+    news_enabled: bool = True
+    gdelt_url: str = "https://api.gdeltproject.org/api/v2/doc/doc"
+    nominatim_url: str = "https://nominatim.openstreetmap.org/reverse"
+    news_window_hours: int = 72
+    news_cache_minutes: int = 60
+    # GDELT asks for at most one request every 5 s
+    gdelt_min_interval_s: float = 5.5
+    # Fetch inline instead of in the background (tests); production keeps phones from waiting on GDELT
+    news_fetch_inline: bool = False
+    # Background loop that keeps news for every active zone fresh (0 = off)
+    zone_refresh_minutes: int = 30
 
     @property
     def cors_origin_list(self) -> list[str]:

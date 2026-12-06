@@ -9,16 +9,17 @@ Autonomous distress detection on the phone (audio + GPS) with a multi-tier
 | Folder | What it is | Status |
 |---|---|---|
 | `ml/` | The trained `.tflite` distress classifier and its preprocessing spec | model needs retraining (see `ml/README.md`) |
-| `backend/` | FastAPI + MongoDB: SOS intake (all tiers), risk engine, zones ([API](docs/api.md)) | done through Phase 5 |
-| `mobile/` | Android app (Kotlin): detection, decision engine, signed SOS, SMS tier, gateway phone ([guide](mobile/README.md)) | done through Phase 5 |
+| `backend/` | FastAPI + MongoDB: SOS intake (all tiers), risk engine (history + weather + news), zones ([API](docs/api.md)) | done through Phase 7 |
+| `mobile/` | Android app (Kotlin): detection, decision engine, signed SOS, SMS tier, gateway phone, mesh tier, field-test logging ([guide](mobile/README.md)) | done through Phase 7 |
 | `dashboard/` | Responder/admin web dashboard: live map, alert actions, zones, statistics ([guide](dashboard/README.md)) | done |
+| `evaluation/` | Turns exported field-test logs into latency / battery / mesh tables ([guide](docs/evaluation.md)) | done |
 | `shared/` | Cross-language contract files (SOS test vectors) | done |
-| `docs/` | Architecture, SOS protocol, roadmap | done |
+| `docs/` | Architecture, SOS protocol, mesh, evaluation, roadmap | done |
 | `Documentation/` | Conference paper and patent draft | — |
 | `Prototype/` | Early static UI mock-up (not functional, kept for reference) | legacy |
 
 Start with [`docs/architecture.md`](docs/architecture.md), [`docs/mesh.md`](docs/mesh.md),
-[`docs/sos-protocol.md`](docs/sos-protocol.md) and
+[`docs/sos-protocol.md`](docs/sos-protocol.md), [`docs/evaluation.md`](docs/evaluation.md) and
 [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Backend quick start

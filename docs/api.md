@@ -41,13 +41,32 @@ arrivals are added as extra deliveries on the same event).
 
 ## Risk score
 `risk = 0.25·hist + 0.40·weather + 0.35·news`, weights renormalised over
-available components (news arrives in Phase 7). Inside an active high-risk
-zone the zone's `min_risk` is a floor.
+available components (a missing component is left out, not counted as 0).
+Inside an active high-risk zone the zone's `min_risk` is a floor.
 
 * **weather** — Open-Meteo current wind, precipitation, visibility; worst band
   wins; cached 30 min per 0.1° cell.
 * **hist** — non-cancelled SOS events + imported incidents within 5 km in the
   last 365 days, 20 points each, capped at 100.
+* **news** — the point is reverse-geocoded with Nominatim (OpenStreetMap,
+  district level, cached 30 days per 0.1° cell). GDELT DOC 2.0 is then searched
+  for hazard/crime keywords (landslide, flood, cloudburst, accident, missing,
+  stranded, robbery, …) naming that district in the last 72 h. Each distinct
+  headline scores 10 points, capped at 100. Results are cached per district for
+  60 min; older than 6 h counts as unavailable. GDELT allows one request per
+  5 s, so fetches run in the background (the first `/risk` for a new district
+  returns `news.status = "pending"`), and a loop refreshes every active zone's
+  district every 30 min.
+
+`GET /risk` returns `components` plus `news`:
+`{place: {district, state}, articles, window_hours, headlines: [{title, url,
+domain, seen}] (up to 5), fetched_at}` or `{place, status: "pending"}`.
+
+News settings (`.env`): `NEWS_ENABLED`, `NEWS_WINDOW_HOURS`,
+`NEWS_CACHE_MINUTES`, `GDELT_MIN_INTERVAL_S`, `ZONE_REFRESH_MINUTES` (0 = off).
+Keyword news counting is a coarse signal: it measures how much is being
+reported, not verified danger, and a district with heavy media coverage
+scores higher.
 
 ## Emergency-contact SMS
 On the **first** delivery of a new SOS (any tier) the server queues one SMS per

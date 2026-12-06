@@ -92,6 +92,23 @@ export interface Stats {
   sms_outbound: Record<string, number>;
 }
 
+export interface Risk {
+  risk: number;
+  components: { hist: number | null; weather: number | null; news: number | null };
+  weights_used: Record<string, number>;
+  zone: { id: string; name: string; min_risk: number } | null;
+  news:
+    | {
+        place: { district: string; state: string | null };
+        status?: "pending";
+        articles?: number;
+        window_hours?: number;
+        headlines?: { title: string; url: string; domain: string }[];
+      }
+    | null;
+  computed_at: string;
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -166,6 +183,7 @@ export const api = {
   updateZone: (id: string, z: ZoneIn) => req<Zone>("PUT", `/api/v1/zones/${id}`, z),
   deleteZone: (id: string) => req<void>("DELETE", `/api/v1/zones/${id}`),
 
+  risk: (lat: number, lon: number) => req<Risk>("GET", `/api/v1/risk?lat=${lat}&lon=${lon}`),
   stats: (days: number) => req<Stats>("GET", `/api/v1/stats?days=${days}`),
 
   staff: () => req<Staff[]>("GET", "/api/v1/auth/staff"),
