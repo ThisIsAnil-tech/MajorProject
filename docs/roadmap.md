@@ -7,7 +7,7 @@
 | 2 | Backend core: auth, devices, contacts, SOS intake, SMS webhook, risk (weather), zones | ✅ done |
 | 3 | Android MVP: audio detection, decision engine, internet tier, manual SOS | ✅ done (audio waits for a working model) |
 | 4 | GPS analyzer, offline zones, SMS tier + pacing, gateway mode | ✅ done |
-| 5 | Responder dashboard, notifications (SMS to contacts, FCM, WebSocket) | ⬜ |
+| 5 | Responder dashboard, live updates (WebSocket), SMS to emergency contacts via the gateway phone, statistics, staff admin | ✅ done (FCM push not used: responders use the web dashboard) |
 | 6 | Mesh tier (Nearby Connections, A* relay, store-and-forward) | ⬜ |
 | 7 | Full risk engine (news + history), real-device evaluation, polish | ⬜ |
 | — | Deployment, report, demo | ⬜ |

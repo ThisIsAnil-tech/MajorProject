@@ -8,10 +8,10 @@ Autonomous distress detection on the phone (audio + GPS) with a multi-tier
 
 | Folder | What it is | Status |
 |---|---|---|
-| `ml/` | The trained `.tflite` distress classifier and its preprocessing spec | waiting for model upload |
-| `backend/` | FastAPI + MongoDB: SOS intake (all tiers), risk engine, zones ([API](docs/api.md)) | core done |
-| `mobile/` | Android app (Kotlin): detection, decision engine, signed SOS, outbox ([guide](mobile/README.md)) | MVP done |
-| `dashboard/` | Responder/admin web dashboard (React) | Phase 5 |
+| `ml/` | The trained `.tflite` distress classifier and its preprocessing spec | model needs retraining (see `ml/README.md`) |
+| `backend/` | FastAPI + MongoDB: SOS intake (all tiers), risk engine, zones ([API](docs/api.md)) | done through Phase 5 |
+| `mobile/` | Android app (Kotlin): detection, decision engine, signed SOS, SMS tier, gateway phone ([guide](mobile/README.md)) | done through Phase 5 |
+| `dashboard/` | Responder/admin web dashboard: live map, alert actions, zones, statistics ([guide](dashboard/README.md)) | done |
 | `shared/` | Cross-language contract files (SOS test vectors) | done |
 | `docs/` | Architecture, SOS protocol, roadmap | done |
 | `Documentation/` | Conference paper and patent draft | — |
@@ -31,6 +31,12 @@ cp .env.example .env            # then edit secrets
 docker run -d --name gt-mongo -p 27017:27017 mongo:7
 .venv/bin/uvicorn app.main:app --reload
 .venv/bin/pytest
+```
+
+## Dashboard quick start
+
+```bash
+cd dashboard && npm install && npm run dev     # http://localhost:5173, backend on :8000
 ```
 
 ## Safety notice

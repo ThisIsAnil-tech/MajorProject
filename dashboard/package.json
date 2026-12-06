@@ -1,0 +1,28 @@
+{
+  "name": "guardiantour-dashboard",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "typecheck": "tsc",
+    "preview": "vite preview",
+    "e2e": "node e2e/dashboard.e2e.mjs"
+  },
+  "dependencies": {
+    "leaflet": "1.9.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-leaflet": "5.0.0"
+  },
+  "devDependencies": {
+    "@types/leaflet": "1.9.23",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "playwright": "1.63.0",
+    "typescript": "6.0.3",
+    "vite": "8.4.1"
+  }
+}

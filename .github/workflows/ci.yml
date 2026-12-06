@@ -60,3 +60,44 @@ jobs:
         with:
           name: app-debug-apk
           path: mobile/app/build/outputs/apk/debug/app-debug.apk
+
+  dashboard:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - name: Start backend and create an admin
+        working-directory: backend
+        run: |
+          pip install -r requirements.txt
+          export MONGODB_DB=gt_ci_dashboard
+          echo "ci-admin-pass-1" | python -m scripts.create_admin "CI Admin" +919800000001
+          nohup uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/uvicorn.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/health && break; sleep 1; done
+      - working-directory: dashboard
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run build
+      - name: Browser end-to-end test
+        working-directory: dashboard
+        env:
+          E2E_ADMIN_PHONE: "+919800000001"
+          E2E_ADMIN_PASSWORD: ci-admin-pass-1
+        run: npm run e2e
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-screenshots
+          path: dashboard/e2e/screenshots/

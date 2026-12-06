@@ -21,6 +21,13 @@ Auth: `Authorization: Bearer <token>` from register/login.
 | GET | `/api/v1/sos?status=OPEN` | responder/admin | Alert list for the dashboard |
 | GET | `/api/v1/sos/{event_id}` | staff or owner | One alert with all deliveries |
 | PATCH | `/api/v1/sos/{event_id}/status` | responder/admin | ACKNOWLEDGED → RESOLVED / FALSE_ALARM, notes, assign |
+| GET | `/api/v1/sos/{event_id}/sms` | responder/admin | Contact SMS for this alert and their delivery state |
+| WS | `/api/v1/ws?token=<jwt>` | responder/admin | Live feed: `{"type": "sos.new" \| "sos.updated", "event": {...}}`; send `ping` → `pong` |
+| GET | `/api/v1/stats?days=30` | responder/admin | Counts by status/trigger/tier, per day, median ack/resolve time, contact-SMS outcomes |
+| GET | `/api/v1/auth/staff` | admin | List responders and admins |
+| PATCH | `/api/v1/auth/staff/{id}` | admin | `{"disabled": true}` blocks sign-in at once; change role |
+| GET | `/api/v1/sms/outbound` | SMS gateway | Claim up to 10 contact SMS to send (claims expire after 5 min) |
+| POST | `/api/v1/sms/outbound/{id}/result` | SMS gateway | `{"ok": bool, "error": "..."}`; failures retried, max 3 attempts |
 | POST | `/api/v1/sms/inbound` | SMS gateway (`X-Gateway-Token`) | SMS tier webhook: `{"from": "...", "body": "GT1;..."}` |
 | GET | `/api/v1/risk?lat=&lon=` | logged in | Risk score + components + zone |
 | GET | `/api/v1/zones?bbox=` | logged in | High-risk zone polygons (GeoJSON) for offline cache |
@@ -41,3 +48,21 @@ zone the zone's `min_risk` is a floor.
   wins; cached 30 min per 0.1° cell.
 * **hist** — non-cancelled SOS events + imported incidents within 5 km in the
   last 365 days, 20 points each, capped at 100.
+
+## Emergency-contact SMS
+On the **first** delivery of a new SOS (any tier) the server queues one SMS per
+emergency contact, e.g.:
+
+> SOS from Asha (+91…) at 14:59 IST: a scream was detected. Location:
+> https://maps.google.com/?q=12.97160,77.59460 (+-10 m). Responders have been
+> alerted. Try calling them. Emergency services: 112.
+
+Follow-up SMS go out when the tourist cancels, or a responder marks the alert
+resolved or a false alarm. The gateway phone sends them from its SIM (no paid
+provider). `NOTIFY_PROVIDER=console` only logs them (development).
+
+## Live updates
+The WebSocket hub lives in the API process, so run **one** uvicorn worker (the
+default). Several workers would need a shared broker such as Redis pub/sub.
+The JWT is passed in the query string because browsers cannot set WebSocket
+headers — always use `wss://` (TLS) in production.

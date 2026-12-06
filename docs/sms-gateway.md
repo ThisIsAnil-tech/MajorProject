@@ -3,7 +3,8 @@
 When a tourist's phone has **no internet but has cellular signal**, the app sends the SOS
 as one SMS (≈110–120 characters, signed — see `sos-protocol.md` §4.2) to the
 **gateway number**. A spare Android phone with that SIM runs GuardianTour in
-**gateway mode** and forwards every SOS SMS to the server. No paid SMS provider is needed.
+**gateway mode** and forwards every SOS SMS to the server. The same phone also **sends**
+the alert SMS to tourists' emergency contacts. No paid SMS provider is needed.
 
 ```
 Tourist phone ──SMS──► Gateway phone (SIM, has internet) ──HTTPS──► POST /api/v1/sms/inbound
@@ -24,6 +25,22 @@ Tourist phone ──SMS──► Gateway phone (SIM, has internet) ──HTTPS�
    **Allow background running**. You do not need to log in on the gateway phone.
 3. Test: on another phone turn mobile data and Wi-Fi off (keep cellular), hold the SOS button.
    The gateway's Settings screen shows "forwarded SOS from …" and the alert appears on the server.
+
+## Outbound: SMS to emergency contacts
+
+```
+Server queue (sms_outbound) ◄──GET /api/v1/sms/outbound── Gateway phone ──SMS──► contact
+                           ──POST …/{id}/result (ok / error)──►
+```
+
+In gateway mode a foreground service ("GuardianTour SMS gateway" notification) polls every
+15 s, sends each message (long texts as multipart SMS), and reports the result. A failed
+message is offered again, up to 3 attempts; the dashboard shows each contact's state
+(waiting / sent / failed). The phone keeps ≥ 3 s between sends and ≤ 25 per 30 min, under
+Android's default limit. Turning gateway mode on asks for both SEND_SMS and RECEIVE_SMS.
+
+Cost note: contact SMS are sent from the gateway SIM, so use a plan with enough SMS
+(Indian prepaid plans typically include 100 SMS/day; check yours).
 
 ## How the tourist's phone decides (paper Eq. 9)
 
