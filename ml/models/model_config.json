@@ -1,10 +1,10 @@
 {
-  "_comment": "Preprocessing the Android app applies before the model. MUST match the training code. Values marked in 'unconfirmed' are librosa defaults guessed from the model's input shape; confirm them when you retrain.",
+  "_comment": "Written by ml/train_audio_model.py. Preprocessing the app applies before the model.",
   "model_file": "distress_audio_model.tflite",
   "sample_rate": 16000,
   "n_fft": 1024,
   "hop_length": 256,
-  "n_mels": 128,
+  "n_mels": 64,
   "n_frames": 130,
   "fmin": 0.0,
   "fmax": null,
@@ -14,8 +14,15 @@
   "center": true,
   "db_ref": "max",
   "top_db": 80.0,
-  "normalization": "none",
-  "labels": ["background", "glass_break", "screaming"],
-  "distress_labels": {"glass_break": "GLASS_BREAK", "screaming": "SCREAM"},
-  "unconfirmed": ["sample_rate", "n_fft", "hop_length", "fmin", "fmax", "mel_norm", "db_ref", "top_db", "normalization", "labels"]
+  "normalization": "standardize",
+  "labels": [
+    "background",
+    "glass_break",
+    "screaming"
+  ],
+  "distress_labels": {
+    "glass_break": "GLASS_BREAK",
+    "screaming": "SCREAM"
+  },
+  "unconfirmed": []
 }
