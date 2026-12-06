@@ -65,7 +65,7 @@ server stores it as an SMS-tier event → internet returns → the phone gets it
 
 ## Audio model status
 
-The model currently in `ml/models/` fails the self-test (its output does not depend on its input),
-so the app shows **"Audio detection off: Model output does not depend on its input"** and keeps the
-SOS button, risk score and delivery working. Replace the model and `model_config.json`, rebuild, and
-audio detection switches on automatically.
+The bundled model (retrained 2026-12-06) passes the self-test, so audio detection switches on
+with **Automatic protection**. Test results are in `ml/models/report.md`. `ModelFeaturesTest` checks
+that the phone computes the same features as training. To replace the model, copy the new
+`.tflite` + `model_config.json` into `ml/models/`, run `python ml/tools/gen_model_fixture.py`, rebuild.

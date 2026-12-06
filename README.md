@@ -8,7 +8,7 @@ Autonomous distress detection on the phone (audio + GPS) with a multi-tier
 
 | Folder | What it is | Status |
 |---|---|---|
-| `ml/` | The trained `.tflite` distress classifier and its preprocessing spec | model needs retraining (see `ml/README.md`) |
+| `ml/` | The trained `.tflite` distress classifier and its preprocessing spec | retrained, passes self-test (see `ml/README.md`) |
 | `backend/` | FastAPI + MongoDB: SOS intake (all tiers), risk engine (history + weather + news), zones ([API](docs/api.md)) | done through Phase 7 |
 | `mobile/` | Android app (Kotlin): detection, decision engine, signed SOS, SMS tier, gateway phone, mesh tier, field-test logging ([guide](mobile/README.md)) | done through Phase 7 |
 | `dashboard/` | Responder/admin web dashboard: live map, alert actions, zones, statistics ([guide](dashboard/README.md)) | done |

@@ -12,23 +12,31 @@ pip install -r ml/requirements.txt
 python ml/tools/check_model.py ml/models/distress_audio_model.tflite
 ```
 
-## ⚠️ Status of the uploaded model (checked 2026-12-06): FAILS
+## Status of the current model (retrained 2026-12-06): PASSES
 
-| Property | Found in the file | Paper says |
-|---|---|---|
-| Input | `[1, 128, 130, 1]` float32 (128 Mel bins × 130 frames) | 64 Mel bins |
-| Backbone | `mobilenetv2_1.00_128` (α = 1.0) | α = 0.35 |
-| Output | `[1, 3]` softmax | 3 classes |
-| Weights | int8 dynamic-range quantised, 2.5 MB | — |
-| **Behaviour** | **Same output `[0.278, 0.003, 0.719]` for every input** (zeros, noise, ±1000, real glass-break, wind, rain, footsteps clips) | — |
+Trained with `train_audio_model.py`; full numbers in [`models/report.md`](models/report.md).
 
-Layer-by-layer tracing shows the input's influence shrinks block by block
-until the final logits differ by < 0.002 between completely different
-inputs. The quantised weights look normal, so the trained network itself has
-collapsed (or the wrong file was exported). It cannot detect anything and must
-be replaced before the Android audio detector is built.
+| Property | Value |
+|---|---|
+| Input | `[1, 64, 130, 1]` float32: 64 log-Mel bins × 130 frames (2.06 s at 16 kHz), standardised per window |
+| Network | small 4-block CNN, int8 dynamic-range weights, 588 KB |
+| Output | `[1, 3]` softmax: background, glass_break, screaming |
+| Self-test | output depends on input (`tools/check_model.py` PASS) |
+| Phone = training features | `ModelFeaturesTest` checks the app's Kotlin features against the training code: max difference ≈ 5·10⁻⁵ |
+
+Held-out test (split by source recording, 589 recordings, 4154 windows):
+accuracy 0.833, macro-F1 0.727, distress ROC-AUC 0.868, AP 0.711.
+Screaming: precision 0.627, recall 0.709. Glass-break: only **6 test recordings
+(8 windows)**, so its numbers (0.625) are not reliable. 407 of 3183 background
+windows (12.8 %) were called "screaming" by a single window; the app's 2-of-3 rule and
+threshold reduce this, but false alarms in the field are the main risk to measure.
+
+The previous model (MobileNetV2, 128 Mel bins) collapsed: it gave the same output
+for every input. Its notebook is analysed below.
 
 ## Retraining (use `train_audio_model.py`)
+
+After retraining, also run `python ml/tools/gen_model_fixture.py` so the app test checks the new config.
 
 The earlier Colab notebook produced the collapsed model above. Its log shows why:
 validation accuracy jumps between exactly 0.2080 (= 172/827, every window called
@@ -62,29 +70,18 @@ background, so too little of it means false alarms. Public sets with suitable
 classes include ESC-50 (`glass_breaking`, `crying_baby`, ambient classes) and
 UrbanSound8K (ambient classes); check each dataset's licence before using it.
 
-## Preprocessing spec (MUST match training exactly)
+## Preprocessing spec (confirmed; written to `models/model_config.json`)
 
-The Android app recomputes these features on-device. Any mismatch makes the
-model silently give wrong answers. Values below are from the paper (§IV-A);
-**confirm each against the training code** and fill in the unknowns.
+The app recomputes these on the phone; `train_audio_model.py` defines them.
 
-| Parameter | Value | Confirmed? |
-|---|---|---|
-| Sample rate | 16 000 Hz, mono | paper |
-| Window length | 2.1 s (= 33 600 samples) | paper |
-| FFT size | 1024 | paper |
-| Hop length | 256 samples | paper |
-| Window function | ? (Hann?) | ❓ |
-| Mel bins | 64 | paper |
-| Mel fmin / fmax | ? | ❓ |
-| Mel scale / norm | ? (HTK or Slaney) | ❓ |
-| Power → dB | ? (`10·log10(S + eps)`, `ref`, `top_db`?) | ❓ |
-| Normalisation | ? (per-window mean/std, fixed stats, none?) | ❓ |
-| Input tensor shape / dtype | ? | ❓ |
-| Output class order | ? (e.g. `[background, glass_break, screaming]`) | ❓ |
-| Quantisation | ? (float16 / int8-dynamic / int8-full) | ❓ |
-
-## Reported results (grouped, leakage-free split)
-
-Window accuracy 86.8 %, macro-F1 0.746, ROC-AUC 0.856, AP 0.669.
-Glass-break has only 6 test clips — treat that class as preliminary.
+| Parameter | Value |
+|---|---|
+| Sample rate | 16 000 Hz, mono |
+| Window | 33 024 samples (2.06 s), one window per second on the phone |
+| STFT | n_fft 1024, hop 256, Hann, centred, zero padding |
+| Mel | 64 bins, 0 Hz – 8 kHz, Slaney scale and norm (librosa defaults) |
+| dB | `power_to_db(ref=max, top_db=80)` |
+| Normalisation | per window: (x − mean) / (std + 1e-6) |
+| Input / output | `[1, 64, 130, 1]` float32 → `[1, 3]` softmax |
+| Class order | background, glass_break, screaming |
+| Quantisation | int8 dynamic-range weights |
