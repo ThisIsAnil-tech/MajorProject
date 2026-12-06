@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -147,16 +148,25 @@ def build(clips, idx, bg_idx: int, train: bool, rng: np.random.Generator, augmen
     return np.stack(xs)[..., None], np.array(ys)
 
 
+def source_id(path: str) -> str:
+    """Clips cut from the same original recording must stay in one split.
+    ESC-50 names are fold-source-take-class (1-155858-A-25 ... 1-155858-F-25)."""
+    stem = Path(path).stem
+    m = re.match(r"^(\d+-\d+)-[A-Z]-\d+$", stem)
+    return m.group(1) if m else stem
+
+
 def split_by_clip(clips, seed: int):
-    """Train / val / test = about 70 / 15 / 15 % of clips, stratified by class."""
+    """Train / val / test = about 70 / 15 / 15 % of recordings, stratified by class."""
     from sklearn.model_selection import StratifiedGroupKFold
 
     y = np.array([c[1] for c in clips])
-    groups = np.arange(len(clips))
+    groups = np.array([source_id(c[0]) for c in clips])
+    idx = np.arange(len(clips))
     outer = StratifiedGroupKFold(n_splits=7, shuffle=True, random_state=seed)
-    rest, test = next(outer.split(groups, y, groups))
+    rest, test = next(outer.split(idx, y, groups))
     inner = StratifiedGroupKFold(n_splits=6, shuffle=True, random_state=seed + 1)
-    tr, va = next(inner.split(rest, y[rest], rest))
+    tr, va = next(inner.split(rest, y[rest], groups[rest]))
     return rest[tr], rest[va], test
 
 
