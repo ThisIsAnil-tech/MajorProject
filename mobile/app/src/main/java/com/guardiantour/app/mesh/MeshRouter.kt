@@ -136,7 +136,13 @@ class MeshRouter(
         val sosId get() = packet.sos!!.sosId
     }
 
-    data class Stats(val neighbours: Int, val held: Int, val waiting: Int, val relayed: Int, val delivered: Int, val myHops: Int?)
+    data class Stats(
+        val neighbours: Int, val held: Int, val waiting: Int, val relayed: Int, val delivered: Int, val myHops: Int?,
+        val lastRelayAt: Long? = null,
+    )
+
+    /** A neighbour as the Mesh screen shows it; [cost] is paper Eq. (10) for a new SOS (hop 0). */
+    data class Peer(val id: String, val hasConnectivity: Boolean, val hopsToGateway: Int?, val cost: Int)
 
     private val lock = Mutex()
     private val neighbours = LinkedHashMap<String, Neighbour>()
@@ -145,6 +151,7 @@ class MeshRouter(
     private var lastHelloSent: Pair<Boolean, Int?>? = null
     private var relayed = 0
     private var delivered = 0
+    private var lastRelayAt: Long? = null
 
     /** My distance (in hops) to a phone with internet, from neighbours' HELLOs. */
     private fun myHops(): Int? =
@@ -157,7 +164,12 @@ class MeshRouter(
     private fun persist() = store.save(held.values.toList())
 
     suspend fun stats(): Stats = lock.withLock {
-        Stats(neighbours.size, held.size, held.values.count { !it.acked && !it.delivered }, relayed, delivered, myHops())
+        Stats(neighbours.size, held.size, held.values.count { !it.acked && !it.delivered }, relayed, delivered, myHops(), lastRelayAt)
+    }
+
+    /** Neighbours, best next hop first. */
+    suspend fun peers(): List<Peer> = lock.withLock {
+        neighbours.map { (id, n) -> Peer(id, n.hasConnectivity, n.hopsToGateway, cost(0, n, ttl)) }.sortedBy { it.cost }
     }
 
     suspend fun isHeld(sosId: String) = lock.withLock { held.containsKey(sosId) }
@@ -295,7 +307,7 @@ class MeshRouter(
                 when (uplink.deliver(h.packet.sos!!)) {
                     UplinkResult.DELIVERED -> {
                         FieldLog.log("mesh_uploaded", "sos" to h.sosId, "hop" to h.packet.sos!!.hopCount)
-                        lock.withLock { held[h.sosId] = h.copy(delivered = true, acked = true); delivered++; persist() }
+                        lock.withLock { held[h.sosId] = h.copy(delivered = true, acked = true); delivered++; lastRelayAt = clock(); persist() }
                         onAck(h.sosId)
                         broadcastAck(h.sosId)
                         continue
@@ -328,6 +340,6 @@ class MeshRouter(
         }
         val ok = link.send(target, bytes)
         FieldLog.log("mesh_forward", "sos" to sosId, "to" to target, "ok" to ok)
-        if (ok) lock.withLock { relayed++ }
+        if (ok) lock.withLock { relayed++; lastRelayAt = clock() }
     }
 }

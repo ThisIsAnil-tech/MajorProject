@@ -38,7 +38,7 @@ import com.guardiantour.app.service.MonitoringService
 
 @SuppressLint("BatteryLife")
 @Composable
-fun SettingsScreen(c: AppContainer, onDone: () -> Unit) {
+fun SettingsScreen(c: AppContainer, onDone: (() -> Unit)? = null, onContacts: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     var url by remember { mutableStateOf(c.session.serverUrl) }
     var gwNumber by remember { mutableStateOf(c.session.gatewayNumber ?: "") }
@@ -55,14 +55,18 @@ fun SettingsScreen(c: AppContainer, onDone: () -> Unit) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Settings", style = MaterialTheme.typography.titleLarge)
+        var saved by remember { mutableStateOf(false) }
+        if (onContacts != null) OutlinedButton(onClick = onContacts, modifier = Modifier.fillMaxWidth()) { Text("👥 Emergency contacts") }
         OutlinedTextField(url, { url = it }, label = { Text("Server URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(gwNumber, { gwNumber = it.filter { ch -> ch.isDigit() || ch == '+' } },
             label = { Text("SMS gateway number (filled in from the server)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Button(onClick = {
             c.session.serverUrl = url
             c.session.gatewayNumber = gwNumber.ifBlank { null }
-            onDone()
+            saved = true
+            onDone?.invoke()
         }, modifier = Modifier.fillMaxWidth()) { Text("Save") }
+        if (saved) Text("✓ Saved", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
 
         var meshRelay by remember { mutableStateOf(c.session.meshRelay) }
         Text("Help nearby tourists (mesh)", style = MaterialTheme.typography.titleMedium)
@@ -133,7 +137,7 @@ fun SettingsScreen(c: AppContainer, onDone: () -> Unit) {
         }
         if (loggedIn) {
             OutlinedButton(onClick = {
-                MonitoringService.stop(ctx); c.session.signOut(); onDone()
+                MonitoringService.stop(ctx); c.session.signOut(); onDone?.invoke()
             }, modifier = Modifier.fillMaxWidth()) { Text("Log out") }
         }
     }

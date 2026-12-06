@@ -2,7 +2,19 @@
 
 Kotlin + Jetpack Compose, minSdk 26 (Android 8), target 36, compileSdk 37.2.
 
-## What works (Phase 3)
+## Screens (design follows `Prototype/`, without the blockchain parts)
+
+| Tab | What it shows (all live data) |
+|---|---|
+| 🏠 Safety Hub | Risk pill (LOW / MODERATE / HIGH), tiles for Audio AI · Connectivity level · Mesh nodes, protection switch, OpenStreetMap with your position and high-risk zones, Edge-AI card (classification, confidence, threshold, behaviour anomaly), SOS card with live Tier 1/2/3 status, hold-to-send SOS, Call 112, I'm safe |
+| ⚡ Risk | Score and level, zone floor, detection threshold, Eq. 11 breakdown with weights, current weather (wind, rain, visibility), news hazard reports with headlines, refresh |
+| 🕸️ Mesh | Relay switch, path to the nearest phone with internet (You → next hop → … → Gateway), nearby phones with Eq. 10 cost, relay activity |
+| ⚙️ Settings | Server, contacts, mesh relay, SMS gateway mode, field-test log, background running, log out |
+
+Screenshots without a device: `./gradlew testDebugUnitTest -Pscreenshots --tests '*ScreenshotTest*'` → `app/build/outputs/roborazzi/`.
+Third-party assets and licences: [THIRD_PARTY.md](THIRD_PARTY.md).
+
+## What works
 
 | Feature | Where |
 |---|---|
@@ -14,7 +26,7 @@ Kotlin + Jetpack Compose, minSdk 26 (Android 8), target 36, compileSdk 37.2.
 | Model self-test: refuses a model whose output ignores its input | `audio/DistressClassifier.kt` |
 | Decision rule: 2 of last 3 windows ≥ θ, θ = 0.75 − 0.40·risk/100, 60 s cooldown | `detection/DecisionEngine.kt` |
 | 10 s cancellable countdown (full screen + lock screen + notification button) | `sos/SosManager.kt`, `ui/CountdownOverlay.kt` |
-| Long-press SOS button, one-tap 112 dialer | `ui/HomeScreen.kt` |
+| Hold-to-send SOS button, one-tap 112 dialer | `ui/HomeScreen.kt` |
 | Signed SOS (protocol v1), persistent outbox, internet delivery with retries (WorkManager) | `protocol/`, `sos/` |
 | Risk score refresh every 15 min (adaptive threshold) | `GuardianApp.kt` |
 | "I'm safe" cancels a sent SOS | `sos/SosManager.kt` |

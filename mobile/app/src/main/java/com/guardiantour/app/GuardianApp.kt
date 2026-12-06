@@ -83,6 +83,19 @@ class AppContainer(private val app: Application) {
     val sosManager = SosManager(app, scope, session, location, outbox, comms)
     val gatewayQueue = com.guardiantour.app.gateway.GatewayQueue(app.filesDir)
 
+    /** Latest full risk answer (components, weather, news) for the Risk screen; null until first fetched. */
+    val riskDetail = kotlinx.coroutines.flow.MutableStateFlow<com.guardiantour.app.data.RiskDto?>(null)
+    val riskDetailAt = kotlinx.coroutines.flow.MutableStateFlow(0L)
+
+    /** Tier 2 is possible: SIM ready, not in airplane mode, SMS permission granted. Says nothing about signal strength. */
+    fun smsReady(): Boolean {
+        val tm = app.getSystemService(android.telephony.TelephonyManager::class.java) ?: return false
+        val airplane = android.provider.Settings.Global.getInt(app.contentResolver, android.provider.Settings.Global.AIRPLANE_MODE_ON, 0) == 1
+        val perm = androidx.core.content.ContextCompat.checkSelfPermission(app, android.Manifest.permission.SEND_SMS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        return tm.simState == android.telephony.TelephonyManager.SIM_STATE_READY && !airplane && perm
+    }
+
     fun hasInternet(): Boolean {
         val cm = app.getSystemService(ConnectivityManager::class.java) ?: return false
         val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
@@ -95,7 +108,10 @@ class AppContainer(private val app: Application) {
         runCatching { api.config() }.onSuccess { cfg -> cfg.smsGatewayNumber?.let { if (session.gatewayNumber == null) session.gatewayNumber = it } }
         val loc = location.lastKnown() ?: location.current(5_000)
         if (loc != null) {
+            MonitorState.flow.update { if (it.lat == null) it.copy(lat = loc.latitude, lon = loc.longitude) else it }
             runCatching { api.risk(loc.latitude, loc.longitude) }.onSuccess { r ->
+                riskDetail.value = r
+                riskDetailAt.value = System.currentTimeMillis()
                 session.cachedRisk = r.risk
                 session.cachedZoneName = r.zone?.name
             }

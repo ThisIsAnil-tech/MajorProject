@@ -18,6 +18,29 @@ data class RiskDto(
     val components: Map<String, Int?>,
     @SerialName("in_high_risk_zone") val inHighRiskZone: Boolean,
     val zone: ZoneRef? = null,
+    @SerialName("weights_used") val weightsUsed: Map<String, Double> = emptyMap(),
+    val weather: WeatherObs? = null,
+    val news: NewsDetail? = null,
+)
+
+@Serializable
+data class WeatherObs(
+    @SerialName("wind_kmh") val windKmh: Double? = null,
+    @SerialName("rain_mm") val rainMm: Double? = null,
+    @SerialName("visibility_m") val visibilityM: Double? = null,
+)
+
+@Serializable data class Place(val district: String? = null, val state: String? = null)
+
+@Serializable data class Headline(val title: String? = null, val url: String? = null, val domain: String? = null)
+
+@Serializable
+data class NewsDetail(
+    val place: Place? = null,
+    val status: String? = null,
+    val articles: Int? = null,
+    @SerialName("window_hours") val windowHours: Int? = null,
+    val headlines: List<Headline> = emptyList(),
 )
 
 @Serializable data class ZoneRef(val id: String, val name: String, @SerialName("min_risk") val minRisk: Int)

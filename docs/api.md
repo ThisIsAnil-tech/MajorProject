@@ -58,7 +58,7 @@ Inside an active high-risk zone the zone's `min_risk` is a floor.
   returns `news.status = "pending"`), and a loop refreshes every active zone's
   district every 30 min.
 
-`GET /risk` returns `components` plus `news`:
+`GET /risk` returns `components`, `weather` (`{wind_kmh, rain_mm, visibility_m}` or null) and `news`:
 `{place: {district, state}, articles, window_hours, headlines: [{title, url,
 domain, seen}] (up to 5), fetched_at}` or `{place, status: "pending"}`.
 

@@ -82,18 +82,21 @@ async def fetch_current(client: httpx.AsyncClient, lat: float, lon: float) -> di
     }
 
 
-async def weather_component(db: AsyncDatabase, client: httpx.AsyncClient, lat: float, lon: float) -> int | None:
+async def weather_component(
+    db: AsyncDatabase, client: httpx.AsyncClient, lat: float, lon: float
+) -> tuple[int | None, dict | None]:
+    """Returns (score or None, observation {wind_kmh, rain_mm, visibility_m} for display)."""
     cell = cell_key(lat, lon)
     now = datetime.now(UTC)
     cached = await db.weather_cache.find_one({"cell": cell, "expires_at": {"$gt": now}})
     if cached is not None:
-        return cached["score"]
+        return cached["score"], cached.get("obs")
     obs = await fetch_current(client, lat, lon)
     if obs is None:
-        return None
+        return None, None
     score = score_weather(obs["wind_kmh"], obs["rain_mm"], obs["visibility_m"])
     if score is None:
-        return None
+        return None, obs
     await db.weather_cache.update_one(
         {"cell": cell},
         {
@@ -106,4 +109,4 @@ async def weather_component(db: AsyncDatabase, client: httpx.AsyncClient, lat: f
         },
         upsert=True,
     )
-    return score
+    return score, obs

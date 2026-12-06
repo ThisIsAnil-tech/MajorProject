@@ -24,6 +24,12 @@ data class MonitorState(
     val meshNeighbours: Int = 0,
     val meshWaiting: Int = 0,
     val meshRelayed: Int = 0,
+    val meshPeers: List<com.guardiantour.app.mesh.MeshRouter.Peer> = emptyList(),
+    val meshMyHops: Int? = null,
+    val meshLastRelayAt: Long? = null,
+    /** Last GPS fix (for the map). */
+    val lat: Double? = null,
+    val lon: Double? = null,
 ) {
     companion object { val flow = MutableStateFlow(MonitorState()) }
 }

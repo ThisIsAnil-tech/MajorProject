@@ -54,9 +54,10 @@ async def zone_at(db: AsyncDatabase, lat: float, lon: float) -> dict | None:
 
 async def compute_risk(db: AsyncDatabase, client: httpx.AsyncClient, lat: float, lon: float) -> dict:
     news, news_detail = await news_component(db, client, lat, lon)
+    weather, weather_obs = await weather_component(db, client, lat, lon)
     components: dict[str, int | None] = {
         "hist": await history_component(db, lat, lon),
-        "weather": await weather_component(db, client, lat, lon),
+        "weather": weather,
         "news": news,
     }
     score, weights = combine(components)
@@ -72,6 +73,7 @@ async def compute_risk(db: AsyncDatabase, client: httpx.AsyncClient, lat: float,
         "zone": None if zone is None else {"id": str(zone["_id"]), "name": zone["name"], "min_risk": zone["min_risk"]},
         "in_high_risk_zone": zone is not None,
         "news": news_detail,
+        "weather": weather_obs,
         "computed_at": datetime.now(UTC),
     }
 

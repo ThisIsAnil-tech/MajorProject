@@ -237,6 +237,7 @@ class RiskOut(BaseModel):
     zone: dict | None
     in_high_risk_zone: bool
     news: dict | None = None
+    weather: dict | None = None
     computed_at: datetime
 
 

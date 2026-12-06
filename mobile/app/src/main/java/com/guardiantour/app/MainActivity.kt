@@ -26,7 +26,7 @@ import com.guardiantour.app.ui.AuthScreen
 import com.guardiantour.app.ui.ContactsScreen
 import com.guardiantour.app.ui.CountdownOverlay
 import com.guardiantour.app.ui.GuardianTheme
-import com.guardiantour.app.ui.HomeScreen
+import com.guardiantour.app.ui.MainTabs
 import com.guardiantour.app.ui.OnboardingScreen
 import com.guardiantour.app.ui.SettingsScreen
 
@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
                                 AuthScreen(c, onServerSettings = { nav.navigate("settings") }) }
                             composable("home") {
                                 if (user == null) LaunchedEffect(Unit) { nav.navigate("auth") { popUpTo(0) } }
-                                HomeScreen(c, onContacts = { nav.navigate("contacts") }, onSettings = { nav.navigate("settings") })
+                                MainTabs(c, onContacts = { nav.navigate("contacts") })
                             }
                             composable("contacts") { ContactsScreen(c) }
                             composable("settings") { SettingsScreen(c, onDone = { nav.popBackStack() }) }

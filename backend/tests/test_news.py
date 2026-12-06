@@ -35,6 +35,7 @@ async def test_news_raises_risk_and_is_cached(client):
         assert r["risk"] == round(0.35 * 60)
         assert r["news"]["place"]["district"] == "Rudraprayag"
         assert r["news"]["articles"] == 6 and len(r["news"]["headlines"]) == 5
+        assert r["weather"] == {"wind_kmh": 10.0, "rain_mm": 0.0, "visibility_m": 24000.0}
         # second call within the cache window: no new GDELT request, no new geocoding
         await client.get("/api/v1/risk", params={"lat": 30.51, "lon": 79.12}, headers=t["headers"])
         assert len(GDELT_CALLS) == 1

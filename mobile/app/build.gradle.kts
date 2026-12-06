@@ -44,6 +44,12 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true // Robolectric screenshot tests need resources (fonts)
+        unitTests.all {
+            // Screenshots are opt-in: ./gradlew testDebugUnitTest -Pscreenshots --tests '*ScreenshotTest*'
+            it.systemProperty("gt.screenshots", if (project.hasProperty("screenshots")) "true" else "false")
+            it.systemProperty("roborazzi.test.record", "true")
+        }
     }
 }
 
@@ -71,10 +77,17 @@ dependencies {
     implementation(libs.play.services.nearby)
     implementation(libs.litert)
     implementation(libs.okhttp)
+    implementation(libs.osmdroid)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

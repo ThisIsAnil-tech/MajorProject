@@ -64,8 +64,10 @@ class MeshService : LifecycleService() {
             while (isActive) {
                 c.mesh.tick()
                 val s = c.mesh.stats()
+                val peers = c.mesh.peers()
                 MonitorState.flow.update {
-                    it.copy(meshActive = true, meshProblem = null, meshNeighbours = s.neighbours, meshWaiting = s.waiting, meshRelayed = s.delivered)
+                    it.copy(meshActive = true, meshProblem = null, meshNeighbours = s.neighbours, meshWaiting = s.waiting,
+                        meshRelayed = s.delivered, meshPeers = peers, meshMyHops = s.myHops, meshLastRelayAt = s.lastRelayAt)
                 }
                 val text = "${s.neighbours} phone${if (s.neighbours == 1) "" else "s"} nearby" +
                     if (s.waiting > 0) " · ${s.waiting} SOS waiting to be relayed" else ""
@@ -82,7 +84,7 @@ class MeshService : LifecycleService() {
     override fun onDestroy() {
         loop?.cancel()
         (application as GuardianApp).container.nearby.stop()
-        MonitorState.flow.update { it.copy(meshActive = false, meshNeighbours = 0) }
+        MonitorState.flow.update { it.copy(meshActive = false, meshNeighbours = 0, meshPeers = emptyList()) }
         super.onDestroy()
     }
 }

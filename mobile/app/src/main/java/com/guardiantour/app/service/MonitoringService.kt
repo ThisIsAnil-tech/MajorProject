@@ -108,7 +108,8 @@ class MonitoringService : LifecycleService() {
                 val loc = result.lastLocation ?: return
                 val zone = container.zones.zoneAt(loc.latitude, loc.longitude)
                 val alert = gps.onFix(GpsAnalyzer.Fix(loc.latitude, loc.longitude, loc.accuracy), inHighRiskZone = zone != null)
-                MonitorState.flow.update { it.copy(gpsActive = true, stillCount = gps.count, inZone = zone?.name, lastFixAccuracyM = loc.accuracy) }
+                MonitorState.flow.update { it.copy(gpsActive = true, stillCount = gps.count, inZone = zone?.name, lastFixAccuracyM = loc.accuracy,
+                    lat = loc.latitude, lon = loc.longitude) }
                 if (alert) {
                     FieldLog.log("detection", "trigger" to "GPS_STOPPAGE", "zone" to zone?.name)
                     container.sosManager.raise(Trigger.GPS_STOPPAGE, null)
