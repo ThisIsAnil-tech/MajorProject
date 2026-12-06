@@ -9,7 +9,7 @@ Autonomous distress detection on the phone (audio + GPS) with a multi-tier
 | Folder | What it is | Status |
 |---|---|---|
 | `ml/` | The trained `.tflite` distress classifier and its preprocessing spec | waiting for model upload |
-| `backend/` | FastAPI + MongoDB: SOS intake (all tiers), risk engine, notifications | in progress |
+| `backend/` | FastAPI + MongoDB: SOS intake (all tiers), risk engine, zones ([API](docs/api.md)) | core done |
 | `mobile/` | Android app (Kotlin): detection, decision engine, tier fallback, mesh | Phase 3 |
 | `dashboard/` | Responder/admin web dashboard (React) | Phase 5 |
 | `shared/` | Cross-language contract files (SOS test vectors) | done |
@@ -27,6 +27,7 @@ Start with [`docs/architecture.md`](docs/architecture.md),
 cd backend
 python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 cp .env.example .env            # then edit secrets
+.venv/bin/python -m scripts.create_admin "Admin" +919900000000
 docker run -d --name gt-mongo -p 27017:27017 mongo:7
 .venv/bin/uvicorn app.main:app --reload
 .venv/bin/pytest

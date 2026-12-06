@@ -1,11 +1,26 @@
+from contextlib import asynccontextmanager
+
+import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
+from app.core.db import close_client, ensure_indexes, get_db
+from app.routers import auth, contacts, devices, risk, sms, sos, zones
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    get_settings().check_production_secrets()
+    await ensure_indexes(get_db())
+    app.state.http = httpx.AsyncClient(headers={"User-Agent": "GuardianTour/0.1"})
+    yield
+    await app.state.http.aclose()
+    await close_client()
+
 
 settings = get_settings()
-
-app = FastAPI(title="GuardianTour API", version="0.1.0")
+app = FastAPI(title="GuardianTour API", version="0.1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
@@ -13,6 +28,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+for r in (auth, devices, contacts, sos, sms, risk, zones):
+    app.include_router(r.router)
 
 
 @app.get("/health")

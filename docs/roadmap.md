@@ -4,7 +4,7 @@
 |---|---|---|
 | 0 | Repo structure, SOS protocol + test vectors, CI | ✅ done |
 | 1 | ML model: `.tflite` + preprocessing spec + evaluation | ⏳ waiting for model upload |
-| 2 | Backend core: auth, devices, contacts, SOS intake, SMS webhook, risk (weather), zones | ⬜ |
+| 2 | Backend core: auth, devices, contacts, SOS intake, SMS webhook, risk (weather), zones | ✅ done |
 | 3 | Android MVP: audio detection, decision engine, internet tier, manual SOS | ⬜ |
 | 4 | GPS analyzer, offline risk cache, SMS tier + pacing, retry queue | ⬜ |
 | 5 | Responder dashboard, notifications (SMS to contacts, FCM, WebSocket) | ⬜ |
