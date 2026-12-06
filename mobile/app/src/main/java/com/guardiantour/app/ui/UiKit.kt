@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -90,7 +91,7 @@ fun RowScope.StatusTile(icon: String, label: String, value: String, tone: Tone) 
     val g = LocalGt.current
     val shape = RoundedCornerShape(24.dp)
     Box(
-        Modifier.weight(1f).shadow(1.dp, shape).clip(shape).background(g.surface).border(1.dp, g.border, shape)
+        Modifier.weight(1f).fillMaxHeight().shadow(1.dp, shape).clip(shape).background(g.surface).border(1.dp, g.border, shape)
             .padding(horizontal = 6.dp, vertical = 12.dp)
             .semantics(mergeDescendants = true) { contentDescription = "$label: $value" },
     ) {
