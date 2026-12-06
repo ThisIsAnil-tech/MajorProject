@@ -34,5 +34,7 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
     await db.sos_events.create_index([("location", "2dsphere")])
     await db.incidents.create_index([("location", "2dsphere")])
     await db.zones.create_index([("polygon", "2dsphere")])
+    await db.sms_outbound.create_index([("status", ASCENDING), ("created_at", ASCENDING)])
+    await db.sms_outbound.create_index("event_id")
     await db.weather_cache.create_index("cell", unique=True)
     await db.weather_cache.create_index("expires_at", expireAfterSeconds=0)

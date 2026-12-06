@@ -41,10 +41,12 @@ class ApiClient(
         body: RequestBody? = null,
         out: KSerializer<T>?,
         auth: Boolean = true,
+        headers: Map<String, String> = emptyMap(),
     ): T? = withContext(Dispatchers.IO) {
         val payload = body ?: if (method == "GET" || method == "DELETE") null else ByteArray(0).toRequestBody(null)
         val b = Request.Builder().url(baseUrl().trimEnd('/') + path).method(method, payload)
         if (auth) token()?.let { b.header("Authorization", "Bearer $it") }
+        headers.forEach { (k, v) -> b.header(k, v) }
         http.newCall(b.build()).execute().use { r ->
             val text = r.body.string()
             if (!r.isSuccessful) throw ApiException(r.code, readable(text) ?: "HTTP ${r.code}")
@@ -87,6 +89,19 @@ class ApiClient(
             .header("X-Gateway-Token", gatewayToken)
             .post(body(GatewaySmsReq(from, body), GatewaySmsReq.serializer())).build()
         http.newCall(req).execute().use { it.code }
+    }
+
+    /** Gateway mode: claim contact SMS the server wants this phone to send. */
+    suspend fun gatewayOutbound(gatewayToken: String) = call(
+        "GET", "/api/v1/sms/outbound?limit=10", null, ListSerializer(OutboundSmsDto.serializer()),
+        auth = false, headers = mapOf("X-Gateway-Token" to gatewayToken),
+    )!!
+
+    suspend fun gatewayReport(id: String, ok: Boolean, error: String?, gatewayToken: String) {
+        call<Unit>(
+            "POST", "/api/v1/sms/outbound/$id/result", body(SmsResultReq(ok, error), SmsResultReq.serializer()), null,
+            auth = false, headers = mapOf("X-Gateway-Token" to gatewayToken),
+        )
     }
 
     fun isNetworkError(e: Throwable) = e is IOException

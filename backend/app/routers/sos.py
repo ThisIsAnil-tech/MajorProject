@@ -4,12 +4,13 @@ from typing import Annotated
 
 from bson import ObjectId
 from bson.errors import InvalidId
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
 
 from app.core.db import get_db
 from app.core.security import CurrentUser, OptionalUser, Staff
 from app.protocol.sos_codec import SignedFields, SosFormatError, Tier
-from app.schemas import SosAccepted, SosEventOut, SosIn, SosStatus, SosStatusIn
+from app.schemas import SmsLogOut, SosAccepted, SosEventOut, SosIn, SosStatus, SosStatusIn
+from app.services.events import after_intake, after_status_change
 from app.services.sos_intake import SosRejected, accept_sos
 
 router = APIRouter(prefix="/api/v1/sos", tags=["sos"])
@@ -52,7 +53,7 @@ def _oid(value: str) -> ObjectId:
 
 
 @router.post("", response_model=SosAccepted)
-async def submit_sos(body: SosIn, user: OptionalUser) -> SosAccepted:
+async def submit_sos(body: SosIn, user: OptionalUser, tasks: BackgroundTasks) -> SosAccepted:
     """Internet tier and mesh upload.
 
     Authentication is optional on purpose: the HMAC signature proves which
@@ -92,11 +93,12 @@ async def submit_sos(body: SosIn, user: OptionalUser) -> SosAccepted:
         )
     except SosRejected as e:
         raise HTTPException(e.status_code, e.detail) from e
+    tasks.add_task(after_intake, res.event_id, res.duplicate)
     return SosAccepted(event_id=res.event_id, sos_id=str(fields.sos_id), duplicate=res.duplicate, status=res.status)
 
 
 @router.post("/{sos_id}/cancel", response_model=SosEventOut)
-async def cancel_sos(sos_id: str, user: CurrentUser) -> SosEventOut:
+async def cancel_sos(sos_id: str, user: CurrentUser, tasks: BackgroundTasks) -> SosEventOut:
     """The tourist marks their own SOS as a false alarm."""
     db = get_db()
     e = await db.sos_events.find_one_and_update(
@@ -109,6 +111,7 @@ async def cancel_sos(sos_id: str, user: CurrentUser) -> SosEventOut:
     )
     if e is None:
         raise HTTPException(404, "No open SOS with that id")
+    tasks.add_task(after_status_change, str(e["_id"]), "CANCELLED")
     return event_out(e, user)
 
 
@@ -141,7 +144,7 @@ async def get_event(event_id: str, user: CurrentUser) -> SosEventOut:
 
 
 @router.patch("/{event_id}/status", response_model=SosEventOut)
-async def update_status(event_id: str, body: SosStatusIn, staff: Staff) -> SosEventOut:
+async def update_status(event_id: str, body: SosStatusIn, staff: Staff, tasks: BackgroundTasks) -> SosEventOut:
     db = get_db()
     now = datetime.now(UTC)
     allowed_from = ["OPEN"] if body.status == "ACKNOWLEDGED" else ["OPEN", "ACKNOWLEDGED"]
@@ -158,4 +161,26 @@ async def update_status(event_id: str, body: SosStatusIn, staff: Staff) -> SosEv
         if await db.sos_events.find_one({"_id": _oid(event_id)}, {"_id": 1}) is None:
             raise HTTPException(404, "SOS event not found")
         raise HTTPException(409, f"Cannot move to {body.status} from the current status")
+    tasks.add_task(after_status_change, str(e["_id"]), body.status)
     return event_out(e, await db.users.find_one({"_id": e["user_id"]}))
+
+
+@router.get("/{event_id}/sms", response_model=list[SmsLogOut])
+async def event_sms(event_id: str, _: Staff) -> list[SmsLogOut]:
+    """Contact SMS queued for this event and whether the gateway sent them."""
+    cursor = get_db().sms_outbound.find({"event_id": _oid(event_id)}).sort("created_at", 1)
+    return [
+        SmsLogOut(
+            id=str(m["_id"]),
+            kind=m["kind"],
+            to=m["to"],
+            contact_name=m["contact_name"],
+            body=m["body"],
+            status=m["status"],
+            attempts=m["attempts"],
+            error=m.get("error"),
+            created_at=m["created_at"],
+            updated_at=m["updated_at"],
+        )
+        async for m in cursor
+    ]

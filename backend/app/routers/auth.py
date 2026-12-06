@@ -1,11 +1,14 @@
 from datetime import UTC, datetime
 
+from bson import ObjectId
+from bson.errors import InvalidId
 from fastapi import APIRouter, HTTPException, status
+from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from app.core.db import get_db
 from app.core.security import Admin, CurrentUser, create_token, hash_password, verify_password
-from app.schemas import LoginIn, RegisterIn, StaffCreateIn, TokenOut, UserOut
+from app.schemas import LoginIn, RegisterIn, StaffCreateIn, StaffOut, StaffUpdateIn, TokenOut, UserOut
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
@@ -57,3 +60,34 @@ async def me(user: CurrentUser) -> UserOut:
 @router.post("/staff", response_model=UserOut, status_code=201)
 async def create_staff(body: StaffCreateIn, _: Admin) -> UserOut:
     return user_out(await _create_user(body.name, body.phone, body.password, body.role))
+
+
+def staff_out(u: dict) -> StaffOut:
+    return StaffOut(**user_out(u).model_dump(), disabled=bool(u.get("disabled")))
+
+
+@router.get("/staff", response_model=list[StaffOut])
+async def list_staff(_: Admin) -> list[StaffOut]:
+    cursor = get_db().users.find({"role": {"$in": ["responder", "admin"]}}).sort("created_at", 1)
+    return [staff_out(u) async for u in cursor]
+
+
+@router.patch("/staff/{user_id}", response_model=StaffOut)
+async def update_staff(user_id: str, body: StaffUpdateIn, admin: Admin) -> StaffOut:
+    try:
+        oid = ObjectId(user_id)
+    except InvalidId as e:
+        raise HTTPException(404, "Staff member not found") from e
+    if oid == admin["_id"]:
+        raise HTTPException(409, "You cannot change your own account here")
+    changes = body.model_dump(exclude_none=True)
+    if not changes:
+        raise HTTPException(422, "Nothing to change")
+    u = await get_db().users.find_one_and_update(
+        {"_id": oid, "role": {"$in": ["responder", "admin"]}},
+        {"$set": changes},
+        return_document=ReturnDocument.AFTER,
+    )
+    if u is None:
+        raise HTTPException(404, "Staff member not found")
+    return staff_out(u)

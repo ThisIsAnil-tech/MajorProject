@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     # base64 of 32 random bytes; encrypts device HMAC keys at rest (AES-256-GCM)
     key_encryption_key: str = _DEV_KEK
     cors_origins: str = "http://localhost:5173"
+    # Time zone used in SMS texts sent to emergency contacts
+    display_timezone: str = "Asia/Kolkata"
+    # How contact SMS are sent: "gateway" (queued for the gateway phone) or "console" (log only, for development)
+    notify_provider: str = "gateway"
 
     # SOS acceptance rules (docs/sos-protocol.md §5)
     sos_max_future_s: int = 5 * 60

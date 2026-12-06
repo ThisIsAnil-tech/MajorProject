@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.guardiantour.app.AppContainer
+import com.guardiantour.app.gateway.GatewayService
 import com.guardiantour.app.service.MonitoringService
 
 @SuppressLint("BatteryLife")
@@ -43,8 +44,10 @@ fun SettingsScreen(c: AppContainer, onDone: () -> Unit) {
     var gwNumber by remember { mutableStateOf(c.session.gatewayNumber ?: "") }
     var gwMode by remember { mutableStateOf(c.session.gatewayMode) }
     var gwToken by remember { mutableStateOf(c.session.gatewayToken ?: "") }
-    val smsPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+    val smsPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        val ok = res.values.all { it }
         gwMode = ok; c.session.gatewayMode = ok
+        if (ok) GatewayService.start(ctx)
     }
     val pm = ctx.getSystemService(PowerManager::class.java)
     val user by c.session.user.collectAsState()
@@ -63,19 +66,23 @@ fun SettingsScreen(c: AppContainer, onDone: () -> Unit) {
 
         Text("SMS gateway mode", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Turn this on only on the spare phone whose SIM number is the gateway number. It forwards every SOS SMS it receives to the server.",
+            "Turn this on only on the spare phone whose SIM number is the gateway number. It forwards every SOS SMS it receives to the server and sends the alert SMS to tourists' emergency contacts.",
             style = MaterialTheme.typography.bodySmall,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("This phone is the SMS gateway", modifier = Modifier.weight(1f))
             Switch(checked = gwMode, onCheckedChange = { on ->
-                if (on) smsPerm.launch(Manifest.permission.RECEIVE_SMS) else { gwMode = false; c.session.gatewayMode = false }
+                if (on) {
+                    smsPerm.launch(arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.SEND_SMS))
+                } else {
+                    gwMode = false; c.session.gatewayMode = false; GatewayService.stop(ctx)
+                }
             })
         }
         if (gwMode) {
             OutlinedTextField(gwToken, { gwToken = it }, label = { Text("Gateway token (SMS_GATEWAY_TOKEN on the server)") },
                 singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedButton(onClick = { c.session.gatewayToken = gwToken }, modifier = Modifier.fillMaxWidth()) { Text("Save token") }
+            OutlinedButton(onClick = { c.session.gatewayToken = gwToken; GatewayService.start(ctx) }, modifier = Modifier.fillMaxWidth()) { Text("Save token") }
             Text(c.session.gatewayStatus, style = MaterialTheme.typography.bodySmall)
         }
 

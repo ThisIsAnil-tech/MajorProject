@@ -61,3 +61,5 @@ data class SosEventDto(
 
 @Serializable data class ConfigDto(@SerialName("sms_gateway_number") val smsGatewayNumber: String? = null)
 @Serializable data class GatewaySmsReq(val from: String, val body: String)
+@Serializable data class OutboundSmsDto(val id: String, val to: String, val body: String, val attempts: Int = 0)
+@Serializable data class SmsResultReq(val ok: Boolean, val error: String? = null)

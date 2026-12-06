@@ -2,6 +2,7 @@ package com.guardiantour.app
 
 import com.guardiantour.app.data.ApiClient
 import com.guardiantour.app.data.ApiException
+import com.guardiantour.app.data.ContactDto
 import com.guardiantour.app.data.LoginReq
 import com.guardiantour.app.data.RegisterReq
 import com.guardiantour.app.data.SosPayload
@@ -139,5 +140,36 @@ class BackendIntegrationTest {
         assertEquals("SMS", e.sentVia)
         assertEquals(ev.id, e.eventId)
         assertEquals(1, api.mySos().count { it.sosId == payload.sosId })
+    }
+
+    @Test fun contactSmsSentByGatewayAgainstRealBackend() = runTest {
+        assumeTrue("GT_BACKEND_URL not set", base != null)
+        var token: String? = null
+        val api = ApiClient(baseUrl = { base!! }, token = { token })
+        val reg = api.register(RegisterReq("Contact Tester", "+9155" + (10000000..99999999).random(), "kotlin-pass-1"))
+        token = reg.accessToken
+        val key = Base64.getDecoder().decode(api.registerDevice("JVM contact").deviceKey)
+        val mum = "+9144" + (10000000..99999999).random()
+        api.addContact(ContactDto(name = "Mum", phone = mum, relation = "mother"))
+
+        val f = SignedFields(UUID.randomUUID(), reg.user.id, 12.9716, 77.5946, 10, Trigger.MANUAL, null, 30,
+            System.currentTimeMillis() / 1000)
+        api.sendSos(SosPayload(sosId = f.sosId.toString(), userId = f.userId, lat = f.lat, lon = f.lon, accuracyM = f.accuracyM,
+            trigger = f.trigger.name, confidence = null, risk = f.risk, createdAt = f.createdAt, sig = SosCodec.sign(f, key)))
+
+        // The gateway phone's loop, with the SIM replaced by a recorder.
+        val texts = mutableMapOf<String, String>()
+        val relay = com.guardiantour.app.gateway.OutboundRelay(
+            fetch = { api.gatewayOutbound(gatewayToken) },
+            report = { id, ok, err -> api.gatewayReport(id, ok, err, gatewayToken) },
+            sms = { to, body -> texts[to] = body; SmsResult.OK },
+            pacer = com.guardiantour.app.sos.SmsPacer(minGapMs = 0, maxPerWindow = 1000),
+        )
+        repeat(20) { if (mum !in texts) relay.runOnce() } // other tests may have queued messages too
+        val text = texts[mum] ?: error("contact SMS never reached the gateway")
+        println("Contact SMS: $text")
+        assert(text.contains("SOS from Contact Tester")) { text }
+        assert(text.contains("https://maps.google.com/?q=12.97160,77.59460")) { text }
+        assertEquals(0, api.gatewayOutbound(gatewayToken).count { it.to == mum }) // reported as sent, not re-offered
     }
 }

@@ -41,6 +41,15 @@ class StaffCreateIn(RegisterIn):
     role: Literal["responder", "admin"]
 
 
+class StaffOut(UserOut):
+    disabled: bool
+
+
+class StaffUpdateIn(BaseModel):
+    disabled: bool | None = None
+    role: Literal["responder", "admin"] | None = None
+
+
 # ---------- devices ----------
 class DeviceIn(BaseModel):
     label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)] = "Android phone"
@@ -151,6 +160,32 @@ class SmsInboundIn(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
 
+class SmsOutboundOut(BaseModel):
+    id: str
+    to: str
+    body: str
+    attempts: int
+    status: str
+
+
+class SmsResultIn(BaseModel):
+    ok: bool
+    error: Annotated[str, StringConstraints(max_length=200)] | None = None
+
+
+class SmsLogOut(BaseModel):
+    id: str
+    kind: str
+    to: str
+    contact_name: str
+    body: str
+    status: str
+    attempts: int
+    error: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
 # ---------- zones ----------
 class GeoPolygon(BaseModel):
     type: Literal["Polygon"]
@@ -202,3 +237,17 @@ class RiskOut(BaseModel):
     zone: dict | None
     in_high_risk_zone: bool
     computed_at: datetime
+
+
+# ---------- stats ----------
+class StatsOut(BaseModel):
+    since: datetime
+    total: int
+    open: int
+    by_status: dict[str, int]
+    by_trigger: dict[str, int]
+    by_tier: dict[str, int]
+    daily: list[dict]
+    median_ack_s: float | None
+    median_resolve_s: float | None
+    sms_outbound: dict[str, int]

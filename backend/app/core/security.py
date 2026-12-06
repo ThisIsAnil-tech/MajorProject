@@ -33,8 +33,12 @@ def create_token(user_id: str, role: str) -> str:
 async def _user_from_credentials(creds: HTTPAuthorizationCredentials | None) -> dict | None:
     if creds is None:
         return None
+    return await user_from_token(creds.credentials)
+
+
+async def user_from_token(token: str) -> dict:
     try:
-        payload = jwt.decode(creds.credentials, get_settings().jwt_secret, algorithms=["HS256"])
+        payload = jwt.decode(token, get_settings().jwt_secret, algorithms=["HS256"])
         oid = ObjectId(payload["sub"])
     except (jwt.PyJWTError, KeyError, InvalidId) as e:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token") from e

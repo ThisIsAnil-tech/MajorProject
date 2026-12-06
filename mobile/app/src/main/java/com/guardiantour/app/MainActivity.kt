@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
             window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         }
         val c = (application as GuardianApp).container
+        if (c.session.gatewayMode) com.guardiantour.app.gateway.GatewayService.start(this)
         setContent {
             GuardianTheme {
                 val user by c.session.user.collectAsState()

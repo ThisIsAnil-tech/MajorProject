@@ -29,24 +29,31 @@ class AndroidSmsTransport(private val context: Context) : SmsTransport {
             return SmsResult.NO_PERMISSION
         }
         val sms = if (Build.VERSION.SDK_INT >= 31) context.getSystemService(SmsManager::class.java) else @Suppress("DEPRECATION") SmsManager.getDefault()
-        val id = nextId.incrementAndGet()
-        val done = CompletableDeferred<Int>()
-        waiting[id] = done
-        val sent = PendingIntent.getBroadcast(
-            context, id, Intent(context, SmsSentReceiver::class.java).putExtra(EXTRA_ID, id), PendingIntent.FLAG_IMMUTABLE,
-        )
+        // Contact alerts can be longer than one SMS (160 GSM-7 chars): send as a multipart
+        // message and wait until the radio reports every part.
+        val parts = sms.divideMessage(body)
+        val ids = parts.map { nextId.incrementAndGet() }
+        val done = ids.map { id -> CompletableDeferred<Int>().also { waiting[id] = it } }
+        val sentIntents = ArrayList(ids.map { id ->
+            PendingIntent.getBroadcast(
+                context, id, Intent(context, SmsSentReceiver::class.java).putExtra(EXTRA_ID, id), PendingIntent.FLAG_IMMUTABLE,
+            )
+        })
         return try {
-            sms.sendTextMessage(to, null, body, sent, null)
-            when (withTimeoutOrNull(30_000) { done.await() }) {
-                Activity.RESULT_OK -> SmsResult.OK
-                SmsManager.RESULT_ERROR_NO_SERVICE, SmsManager.RESULT_ERROR_RADIO_OFF -> SmsResult.NO_SERVICE
-                RESULT_ERROR_LIMIT_EXCEEDED -> SmsResult.RATE_LIMITED
+            if (parts.size == 1) sms.sendTextMessage(to, null, body, sentIntents[0], null)
+            else sms.sendMultipartTextMessage(to, null, parts, sentIntents, null)
+            val codes = withTimeoutOrNull(30_000L * parts.size) { done.map { it.await() } }
+            when {
+                codes == null -> SmsResult.FAILED
+                codes.all { it == Activity.RESULT_OK } -> SmsResult.OK
+                codes.any { it == SmsManager.RESULT_ERROR_NO_SERVICE || it == SmsManager.RESULT_ERROR_RADIO_OFF } -> SmsResult.NO_SERVICE
+                codes.any { it == RESULT_ERROR_LIMIT_EXCEEDED } -> SmsResult.RATE_LIMITED
                 else -> SmsResult.FAILED
             }
         } catch (e: Exception) {
             SmsResult.FAILED
         } finally {
-            waiting.remove(id)
+            ids.forEach { waiting.remove(it) }
         }
     }
 }
