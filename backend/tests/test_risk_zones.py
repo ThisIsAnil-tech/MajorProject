@@ -105,3 +105,14 @@ async def test_invalid_polygons_rejected(client):
         await client.post("/api/v1/zones", json={"name": "a", "polygon": open_ring}, headers=admin)
     ).status_code == 422
     assert (await client.post("/api/v1/zones", json={"name": "b", "polygon": bowtie}, headers=admin)).status_code == 422
+
+
+async def test_rain_converted_to_hourly_rate(client):
+    # 3 mm in a 15-minute interval = 12 mm/h -> "heavy" band (60)
+    WEATHER["13.55"] = {"wind_speed_10m": 5.0, "precipitation": 3.0, "visibility": 20000.0, "interval": 900}
+    try:
+        t = await register(client)
+        r = (await client.get("/api/v1/risk", params={"lat": 13.55, "lon": 75.0}, headers=t["headers"])).json()
+        assert r["components"]["weather"] == 60
+    finally:
+        WEATHER.pop("13.55")

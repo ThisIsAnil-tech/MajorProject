@@ -70,9 +70,14 @@ async def fetch_current(client: httpx.AsyncClient, lat: float, lon: float) -> di
     except (httpx.HTTPError, ValueError) as e:
         log.warning("weather fetch failed: %s", e)
         return None
+    # Open-Meteo "current" values cover the preceding `interval` seconds (900 = 15 min);
+    # convert precipitation to an hourly rate so it matches RAIN_BANDS (mm/h).
+    rain = cur.get("precipitation")
+    interval = cur.get("interval") or 3600
+    rain_rate = None if rain is None else rain * 3600 / interval
     return {
         "wind_kmh": cur.get("wind_speed_10m"),
-        "rain_mm": cur.get("precipitation"),
+        "rain_mm": rain_rate,
         "visibility_m": cur.get("visibility"),
     }
 
