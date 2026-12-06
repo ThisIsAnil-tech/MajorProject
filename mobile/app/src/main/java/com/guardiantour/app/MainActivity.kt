@@ -1,5 +1,6 @@
 package com.guardiantour.app
 
+import kotlinx.coroutines.launch
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -43,6 +44,8 @@ class MainActivity : ComponentActivity() {
         }
         val c = (application as GuardianApp).container
         if (c.session.gatewayMode) com.guardiantour.app.gateway.GatewayService.start(this)
+        // finish relaying anything still held (store-and-forward survives restarts)
+        c.scope.launch { if (c.mesh.stats().waiting > 0) com.guardiantour.app.mesh.MeshService.start(this@MainActivity) }
         setContent {
             GuardianTheme {
                 val user by c.session.user.collectAsState()

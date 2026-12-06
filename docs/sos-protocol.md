@@ -112,11 +112,22 @@ Mesh packets carry the JSON of §4.1 plus a relay header:
 
 * `ttl` starts at 8 and is decremented per hop; the packet is dropped at 0.
 * `path` holds short per-session relay IDs (not account IDs) to prevent loops.
-* Each relay increments `sos.hop_count` and sets `sos.tier = "MESH"`.
+* Each relay increments `sos.hop_count` and sets `sos.tier = "MESH"` (so a packet
+  uploaded by the second phone it reached has `hop_count = 2`).
 * A relay that has internet uploads the `sos` object to `POST /api/v1/sos`
   with its own login token and sets `relayed_by` to its own user ID; if it has
   only cellular, it sends the §4.2 SMS.
 * Relays never modify signed fields.
+
+Delivery acknowledgement, sent back along the mesh by the relay that uploaded it
+(and by anyone who already knows), so relays stop carrying it:
+
+```json
+{ "type": "ACK", "sos_id": "6f1c2a9e-..." }
+```
+
+ACKs are not authenticated: they only stop relaying. The originating phone keeps the
+SOS pending until it gets the server's own confirmation.
 
 Neighbour advertisement (for A*-guided relay choice, paper Eq. 10):
 

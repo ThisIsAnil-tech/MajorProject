@@ -62,6 +62,7 @@ fun HomeScreen(c: AppContainer, onContacts: () -> Unit, onSettings: () -> Unit) 
         add(Manifest.permission.ACCESS_COARSE_LOCATION)
         add(Manifest.permission.SEND_SMS) // Tier 2: SOS by SMS when there is no internet
         if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+        addAll(com.guardiantour.app.mesh.NearbyMesh.requiredPermissions()) // Tier 3: mesh with nearby phones
     }.toTypedArray()
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
         if (res[Manifest.permission.RECORD_AUDIO] == true || res[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
@@ -103,6 +104,17 @@ fun HomeScreen(c: AppContainer, onContacts: () -> Unit, onSettings: () -> Unit) 
                             !state.gpsActive -> "GPS stoppage check off (location permission needed)"
                             state.inZone != null -> "In high-risk zone \"${state.inZone}\" · not moved for ${state.stillCount} min"
                             else -> "GPS stoppage check on (only inside ${state.zonesCached} cached high-risk zones)"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        when {
+                            state.meshActive -> "Mesh on · ${state.meshNeighbours} phone(s) nearby" +
+                                (if (state.meshWaiting > 0) " · relaying ${state.meshWaiting} SOS" else "") +
+                                (if (state.meshRelayed > 0) " · helped deliver ${state.meshRelayed}" else "")
+                            state.meshProblem != null -> "Mesh off: ${state.meshProblem}"
+                            !c.session.meshRelay -> "Mesh relay off (Settings)"
+                            else -> "Mesh starting… (needs Nearby devices permission and Bluetooth)"
                         },
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -149,6 +161,10 @@ fun HomeScreen(c: AppContainer, onContacts: () -> Unit, onSettings: () -> Unit) 
                             when (e.status) {
                                 Outbox.PENDING -> if (e.smsSentAt != null) {
                                     "Sent by SMS (${e.smsCount}×) at ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(e.smsSentAt))} — confirmation when internet returns"
+                                } else if (e.meshAcked) {
+                                    "A nearby phone reports it delivered your SOS (mesh) — confirmation when you are back online"
+                                } else if (e.meshAt != null) {
+                                    "No internet or SMS — passing your SOS to nearby phones (mesh)…"
                                 } else {
                                     "Waiting for network… (${e.lastError ?: "${e.attempts} attempts"})"
                                 }

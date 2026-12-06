@@ -25,6 +25,10 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.util.Base64
 import java.util.UUID
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * End-to-end against a REAL running backend: the Kotlin app's signing, payload and
@@ -172,4 +176,44 @@ class BackendIntegrationTest {
         assert(text.contains("https://maps.google.com/?q=12.97160,77.59460")) { text }
         assertEquals(0, api.gatewayOutbound(gatewayToken).count { it.to == mum }) // reported as sent, not re-offered
     }
+
+    @Test fun meshRelayUploadsToRealBackend() = runTest {
+        assumeTrue("GT_BACKEND_URL not set", base != null)
+        // Tourist A: in a valley, no internet, no SMS. Hiker B: no signal either. Ranger C: has internet.
+        var tokenA: String? = null; var tokenC: String? = null
+        val apiA = ApiClient(baseUrl = { base!! }, token = { tokenA })
+        val apiC = ApiClient(baseUrl = { base!! }, token = { tokenC })
+        val a = apiA.register(RegisterReq("Mesh Origin", "+9133" + (10000000..99999999).random(), "kotlin-pass-1"))
+        tokenA = a.accessToken
+        val key = Base64.getDecoder().decode(apiA.registerDevice("JVM mesh").deviceKey)
+        val c = apiC.register(RegisterReq("Mesh Relay", "+9122" + (10000000..99999999).random(), "kotlin-pass-1"))
+        tokenC = c.accessToken
+
+        val sim = MeshSim(System.currentTimeMillis())
+        sim.node("A"); sim.node("B")
+        sim.node("C", internet = true, uplink = com.guardiantour.app.mesh.Uplink { p ->
+            apiC.sendSos(p); com.guardiantour.app.mesh.UplinkResult.DELIVERED
+        })
+        sim.link("A", "B"); sim.link("B", "C")
+
+        val f = SignedFields(UUID.randomUUID(), a.user.id, 30.7346, 79.0669, 15, Trigger.SCREAM, 88, 75,
+            System.currentTimeMillis() / 1000)
+        val payload = SosPayload(sosId = f.sosId.toString(), userId = f.userId, lat = f.lat, lon = f.lon, accuracyM = f.accuracyM,
+            trigger = f.trigger.name, confidence = f.confidence, risk = f.risk, createdAt = f.createdAt, sig = SosCodec.sign(f, key))
+        sim.nodes["A"]!!.router.originate(payload); sim.run()
+        assertEquals(listOf(payload.sosId), sim.nodes["A"]!!.acked)
+
+        val ev = apiA.mySos().first { it.sosId == payload.sosId }
+        assertEquals("MESH", ev.firstTier)
+        // full event: hop count and which account relayed it
+        val raw = OkHttpClient().newCall(
+            Request.Builder().url("$base/api/v1/sos/${ev.id}").header("Authorization", "Bearer $tokenA").build(),
+        ).execute().use { it.body.string() }
+        val json = ApiClient.json.parseToJsonElement(raw).jsonObject
+        val d = json["deliveries"]!!.jsonArray.single().jsonObject
+        assertEquals(2, d["hop_count"]!!.jsonPrimitive.int) // relays B and C
+        assertEquals(c.user.id, d["relayed_by"]!!.jsonPrimitive.content)
+        println("Mesh SOS ${ev.id}: tier MESH, 2 hops, uploaded by relay ${c.user.id}")
+    }
 }
+

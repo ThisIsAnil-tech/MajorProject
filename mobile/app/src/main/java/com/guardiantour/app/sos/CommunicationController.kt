@@ -54,10 +54,14 @@ class CommunicationController(
     private val clock: () -> Long = System::currentTimeMillis,
     private val smsResendMs: Long = 15 * 60_000,
     private val maxSms: Int = 3,
+    /** Tier 3 hand-off (MeshRouter.originate); null when the mesh is not available. */
+    private val mesh: (suspend (SosPayload) -> Unit)? = null,
+    /** Told when the server confirmed an SOS, so mesh relays can stop carrying it. */
+    private val onConfirmed: suspend (sosId: String) -> Unit = {},
 ) {
     private val lock = Mutex()
 
-    data class Summary(val delivered: Int, val viaSms: Int, val stillPending: Int)
+    data class Summary(val delivered: Int, val viaSms: Int, val stillPending: Int, val viaMesh: Int = 0)
 
     companion object {
         /** The SMS body is the signed canonical string + signature (docs/sos-protocol.md §4.2). */
@@ -71,14 +75,23 @@ class CommunicationController(
     }
 
     suspend fun deliverPending(): Summary = lock.withLock {
-        var delivered = 0; var viaSms = 0
+        var delivered = 0; var viaSms = 0; var viaMesh = 0
         for (e in outbox.pending()) {
             val id = e.payload.sosId
             if (tryInternet(e)) { delivered++; continue }
-            if (trySms(outbox.get(id) ?: continue)) viaSms++
+            if (trySms(outbox.get(id) ?: continue)) { viaSms++; continue }
+            // Tier 3 (paper Eq. 9): no internet and no SMS copy has gone out -> mesh.
+            val cur = outbox.get(id) ?: continue
+            if (mesh != null && cur.smsSentAt == null) {
+                mesh.invoke(cur.payload) // idempotent: the router keeps one copy per sos_id
+                if (cur.meshAt == null) {
+                    outbox.update(id) { it.copy(meshAt = clock(), sentVia = "MESH") }
+                    viaMesh++
+                }
+            }
         }
         outbox.prune()
-        Summary(delivered, viaSms, outbox.pending().size)
+        Summary(delivered, viaSms, outbox.pending().size, viaMesh)
     }
 
     /** Tier 1. Returns true when the entry is finished (delivered or permanently rejected). */
@@ -87,8 +100,13 @@ class CommunicationController(
         if (!hasInternet()) return false
         return try {
             val (eventId, duplicate) = internet.send(e.payload.copy(tier = "INTERNET", hopCount = 0))
-            val via = if (duplicate && e.smsSentAt != null) "SMS" else "INTERNET"
+            val via = when {
+                duplicate && e.smsSentAt != null -> "SMS"
+                duplicate && e.meshAt != null -> "MESH"
+                else -> "INTERNET"
+            }
             outbox.update(id) { it.copy(status = Outbox.SENT, sentVia = via, eventId = eventId, attempts = it.attempts + 1, lastError = null) }
+            runCatching { onConfirmed(id) }
             true
         } catch (ex: ApiException) {
             if (ex.code == 429 || ex.code >= 500) {

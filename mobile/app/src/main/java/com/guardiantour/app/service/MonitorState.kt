@@ -19,6 +19,11 @@ data class MonitorState(
     val inZone: String? = null,
     val zonesCached: Int = 0,
     val lastFixAccuracyM: Float? = null,
+    val meshActive: Boolean = false,
+    val meshProblem: String? = null,
+    val meshNeighbours: Int = 0,
+    val meshWaiting: Int = 0,
+    val meshRelayed: Int = 0,
 ) {
     companion object { val flow = MutableStateFlow(MonitorState()) }
 }

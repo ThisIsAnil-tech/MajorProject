@@ -32,6 +32,8 @@ class CommunicationControllerTest {
     private var internetResult: () -> Pair<String, Boolean> = { "ev1" to false }
     private val smsSent = mutableListOf<Pair<String, String>>()
     private var smsResult = SmsResult.OK
+    private val meshed = mutableListOf<String>()
+    private val confirmed = mutableListOf<String>()
 
     private fun controller(pacer: SmsPacer = SmsPacer(minGapMs = 0)) = CommunicationController(
         outbox,
@@ -41,6 +43,8 @@ class CommunicationControllerTest {
         gatewayNumber = { gateway },
         pacer = pacer,
         clock = { now },
+        mesh = { p -> meshed += p.sosId },
+        onConfirmed = { id -> confirmed += id },
     )
 
     @Before fun setUp() { outbox = Outbox(tmp.root) }
@@ -157,5 +161,42 @@ class CommunicationControllerTest {
         assertTrue(p.tryAcquire(0)); assertTrue(p.tryAcquire(1)); assertTrue(p.tryAcquire(2))
         assertFalse(p.tryAcquire(3))
         assertTrue(p.tryAcquire(1000))
+    }
+
+    @Test fun tier3MeshOnlyWhenInternetAndSmsBothFail() = runTest {
+        online = false
+        val p = queue()
+        controller().deliverPending() // SMS works -> no mesh (paper Eq. 9: strict priority)
+        assertTrue(meshed.isEmpty())
+
+        val q = queue()
+        outbox.update(p.sosId) { it.copy(status = Outbox.SENT) } // isolate q
+        smsResult = SmsResult.NO_SERVICE
+        val s = controller().deliverPending()
+        assertEquals(listOf(q.sosId), meshed)
+        assertEquals(1, s.viaMesh)
+        assertEquals("MESH", outbox.get(q.sosId)!!.sentVia)
+        assertEquals(Outbox.PENDING, outbox.get(q.sosId)!!.status) // still waits for a server confirmation
+    }
+
+    @Test fun noGatewayNumberGoesStraightToMesh() = runTest {
+        online = false; gateway = null
+        val p = queue()
+        controller().deliverPending()
+        assertEquals(listOf(p.sosId), meshed)
+        assertTrue(smsSent.isEmpty())
+    }
+
+    @Test fun internetConfirmationAfterMeshIsReportedAsMeshAndStopsRelays() = runTest {
+        online = false; gateway = null
+        val p = queue()
+        controller().deliverPending()
+        online = true
+        internetResult = { "ev9" to true } // a relay got there first
+        controller().deliverPending()
+        val e = outbox.get(p.sosId)!!
+        assertEquals(Outbox.SENT, e.status)
+        assertEquals("MESH", e.sentVia)
+        assertEquals(listOf(p.sosId), confirmed)
     }
 }

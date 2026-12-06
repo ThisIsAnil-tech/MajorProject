@@ -28,6 +28,11 @@ class Session(context: Context, private val secure: SecureStore) {
         get() = prefs.getBoolean("onboarded", false)
         set(v) = prefs.edit().putBoolean("onboarded", v).apply()
 
+    /** Relay other tourists' SOS over the mesh while monitoring (Tier 3). */
+    var meshRelay: Boolean
+        get() = prefs.getBoolean("mesh_relay", true)
+        set(v) = prefs.edit().putBoolean("mesh_relay", v).apply()
+
     var monitoringWanted: Boolean
         get() = prefs.getBoolean("monitoring_wanted", false)
         set(v) = prefs.edit().putBoolean("monitoring_wanted", v).apply()

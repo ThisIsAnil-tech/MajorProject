@@ -64,6 +64,7 @@ class MonitoringService : LifecycleService() {
         if (hasLoc) startGps() else MonitorState.flow.update { it.copy(gpsActive = false) }
         startRiskRefresh()
         startDeliveryLoop()
+        if (container.session.meshRelay) com.guardiantour.app.mesh.MeshService.start(this)
         return START_STICKY
     }
 

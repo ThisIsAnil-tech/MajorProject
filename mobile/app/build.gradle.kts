@@ -68,6 +68,7 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons)
     implementation(libs.play.services.location)
+    implementation(libs.play.services.nearby)
     implementation(libs.litert)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)

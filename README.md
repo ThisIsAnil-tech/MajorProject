@@ -17,7 +17,7 @@ Autonomous distress detection on the phone (audio + GPS) with a multi-tier
 | `Documentation/` | Conference paper and patent draft | — |
 | `Prototype/` | Early static UI mock-up (not functional, kept for reference) | legacy |
 
-Start with [`docs/architecture.md`](docs/architecture.md),
+Start with [`docs/architecture.md`](docs/architecture.md), [`docs/mesh.md`](docs/mesh.md),
 [`docs/sos-protocol.md`](docs/sos-protocol.md) and
 [`docs/roadmap.md`](docs/roadmap.md).
 

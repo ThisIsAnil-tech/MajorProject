@@ -24,6 +24,9 @@ class Outbox(dir: File) {
         /** When the last SMS copy was handed to the network (Tier 2), and how many were sent. */
         val smsSentAt: Long? = null,
         val smsCount: Int = 0,
+        /** Tier 3: when it was handed to the mesh, and whether a relay reported it delivered. */
+        val meshAt: Long? = null,
+        val meshAcked: Boolean = false,
     )
 
     companion object {

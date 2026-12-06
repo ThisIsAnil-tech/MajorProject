@@ -64,6 +64,18 @@ fun SettingsScreen(c: AppContainer, onDone: () -> Unit) {
             onDone()
         }, modifier = Modifier.fillMaxWidth()) { Text("Save") }
 
+        var meshRelay by remember { mutableStateOf(c.session.meshRelay) }
+        Text("Help nearby tourists (mesh)", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "While monitoring is on, your phone passes other tourists' SOS over Bluetooth/Wi-Fi to a phone that has signal. " +
+                "Packets are signed and cannot be read for anything but delivery. Uses extra battery.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Relay SOS for others", modifier = Modifier.weight(1f))
+            Switch(checked = meshRelay, onCheckedChange = { meshRelay = it; c.session.meshRelay = it })
+        }
+
         Text("SMS gateway mode", style = MaterialTheme.typography.titleMedium)
         Text(
             "Turn this on only on the spare phone whose SIM number is the gateway number. It forwards every SOS SMS it receives to the server and sends the alert SMS to tourists' emergency contacts.",
