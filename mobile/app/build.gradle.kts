@@ -47,6 +47,13 @@ android {
     }
 }
 
+// Bundle the trained model and its preprocessing config (ml/models/) as app assets.
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addStaticSourceDirectory(rootProject.file("../ml/models").path)
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

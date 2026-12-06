@@ -1,4 +1,65 @@
-# Mobile app (Android, Kotlin)
+# GuardianTour Android app
 
-Built in Phase 3 (see `docs/roadmap.md`). Must pass every vector in
-`shared/test_vectors.json` with its SOS codec.
+Kotlin + Jetpack Compose, minSdk 26 (Android 8), target 36, compileSdk 37.2.
+
+## What works (Phase 3)
+
+| Feature | Where |
+|---|---|
+| Onboarding with privacy + "not a replacement for 112" notice | `ui/OnboardingScreen.kt` |
+| Register / log in; phone registration → SOS signing key in Android Keystore-encrypted storage | `ui/AuthScreen.kt`, `data/Session.kt`, `data/SecureStore.kt` |
+| Emergency contacts | `ui/ContactsScreen.kt` |
+| Background monitoring (foreground service, mic + location) | `service/MonitoringService.kt` |
+| Audio: 1 Hz windows → log-Mel (matches librosa) → `.tflite` | `audio/` |
+| Model self-test: refuses a model whose output ignores its input | `audio/DistressClassifier.kt` |
+| Decision rule: 2 of last 3 windows ≥ θ, θ = 0.75 − 0.40·risk/100, 60 s cooldown | `detection/DecisionEngine.kt` |
+| 10 s cancellable countdown (full screen + lock screen + notification button) | `sos/SosManager.kt`, `ui/CountdownOverlay.kt` |
+| Long-press SOS button, one-tap 112 dialer | `ui/HomeScreen.kt` |
+| Signed SOS (protocol v1), persistent outbox, internet delivery with retries (WorkManager) | `protocol/`, `sos/` |
+| Risk score refresh every 15 min (adaptive threshold) | `GuardianApp.kt` |
+| "I'm safe" cancels a sent SOS | `sos/SosManager.kt` |
+
+Coming next: GPS stoppage detection, offline zones, SMS tier (Phase 4); mesh (Phase 6).
+
+## Build
+
+Needs JDK 17+ and the Android SDK (platform 37.2). In Android Studio just open `mobile/`.
+
+```bash
+cd mobile
+./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest    # unit tests
+```
+
+The trained model and its preprocessing config are bundled from `../ml/models/`.
+
+## Try it on a real phone
+
+1. Run the backend on your laptop so the phone can reach it (same Wi-Fi):
+   ```bash
+   cd backend && .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+   ```
+2. Install the APK: `adb install app/build/outputs/apk/debug/app-debug.apk`
+3. In the app: **Settings → Server URL** = `http://<laptop-ip>:8000` (or build with
+   `./gradlew assembleDebug -PapiBaseUrl=http://<laptop-ip>:8000`).
+4. Create an account, add a contact, turn on **Automatic protection**, allow the permissions.
+5. Settings → **Allow background running** (important on Xiaomi / OPPO / realme).
+
+Plain `http://` is allowed so you can test against a laptop. Use `https://` for the deployed server.
+
+## End-to-end test against a real backend
+
+```bash
+GT_BACKEND_URL=http://127.0.0.1:8000 ./gradlew testDebugUnitTest
+```
+
+`BackendIntegrationTest` registers a user, gets a device key, sends a Kotlin-signed SOS through the
+real outbox/sender while logged out, sends the same SOS as SMS through the gateway webhook (must be
+recognised as the same event), checks a tampered SOS is refused, cancels it, and reads the risk score.
+
+## Audio model status
+
+The model currently in `ml/models/` fails the self-test (its output does not depend on its input),
+so the app shows **"Audio detection off: Model output does not depend on its input"** and keeps the
+SOS button, risk score and delivery working. Replace the model and `model_config.json`, rebuild, and
+audio detection switches on automatically.

@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Mirror of ml/model_config.json — the preprocessing contract between training and the app. */
+/** Mirror of ml/models/model_config.json — the preprocessing contract between training and the app. */
 @Serializable
 data class ModelConfig(
     @SerialName("model_file") val modelFile: String,

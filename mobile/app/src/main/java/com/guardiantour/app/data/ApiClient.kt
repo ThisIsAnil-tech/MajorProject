@@ -1,0 +1,81 @@
+package com.guardiantour.app.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+/** HTTP error from the backend (status code + readable message). Network failures throw IOException. */
+class ApiException(val code: Int, message: String) : Exception(message)
+
+class ApiClient(
+    private val baseUrl: () -> String,
+    private val token: () -> String?,
+    timeoutSeconds: Long = 15,
+) {
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(timeoutSeconds, TimeUnit.SECONDS)
+        .readTimeout(timeoutSeconds, TimeUnit.SECONDS)
+        .writeTimeout(timeoutSeconds, TimeUnit.SECONDS)
+        .build()
+    private val jsonType = "application/json".toMediaType()
+
+    companion object {
+        val json = Json { ignoreUnknownKeys = true; explicitNulls = true; encodeDefaults = true }
+    }
+
+    private suspend fun <T> call(
+        method: String,
+        path: String,
+        body: RequestBody? = null,
+        out: KSerializer<T>?,
+        auth: Boolean = true,
+    ): T? = withContext(Dispatchers.IO) {
+        val payload = body ?: if (method == "GET" || method == "DELETE") null else ByteArray(0).toRequestBody(null)
+        val b = Request.Builder().url(baseUrl().trimEnd('/') + path).method(method, payload)
+        if (auth) token()?.let { b.header("Authorization", "Bearer $it") }
+        http.newCall(b.build()).execute().use { r ->
+            val text = r.body.string()
+            if (!r.isSuccessful) throw ApiException(r.code, readable(text) ?: "HTTP ${r.code}")
+            if (out == null || text.isBlank()) null else json.decodeFromString(out, text)
+        }
+    }
+
+    private fun readable(text: String): String? = try {
+        when (val d = json.decodeFromString(ErrorDto.serializer(), text).detail) {
+            is JsonPrimitive -> d.content
+            is JsonArray -> d.joinToString("; ") { ((it as? JsonObject)?.get("msg") as? JsonPrimitive)?.content ?: it.toString() }
+            else -> null
+        }
+    } catch (e: Exception) { null }
+
+    private inline fun <reified T> body(v: T, s: KSerializer<T>) = json.encodeToString(s, v).toRequestBody(jsonType)
+
+    suspend fun register(r: RegisterReq) = call("POST", "/api/v1/auth/register", body(r, RegisterReq.serializer()), TokenDto.serializer(), auth = false)!!
+    suspend fun login(r: LoginReq) = call("POST", "/api/v1/auth/login", body(r, LoginReq.serializer()), TokenDto.serializer(), auth = false)!!
+    suspend fun registerDevice(label: String) = call("POST", "/api/v1/devices", body(DeviceReq(label), DeviceReq.serializer()), DeviceCreatedDto.serializer())!!
+
+    suspend fun contacts() = call("GET", "/api/v1/contacts", null, ListSerializer(ContactDto.serializer()))!!
+    suspend fun addContact(c: ContactDto) = call("POST", "/api/v1/contacts", body(c.copy(id = null), ContactDto.serializer()), ContactDto.serializer())!!
+    suspend fun deleteContact(id: String) { call<Unit>("DELETE", "/api/v1/contacts/$id", null, null) }
+
+    suspend fun risk(lat: Double, lon: Double) = call("GET", "/api/v1/risk?lat=$lat&lon=$lon", null, RiskDto.serializer())!!
+
+    /** Login is optional for SOS: the signature is what the server checks. */
+    suspend fun sendSos(p: SosPayload) = call("POST", "/api/v1/sos", body(p, SosPayload.serializer()), SosAcceptedDto.serializer())!!
+    suspend fun cancelSos(sosId: String) { call<Unit>("POST", "/api/v1/sos/$sosId/cancel", null, null) }
+    suspend fun mySos() = call("GET", "/api/v1/sos/mine?limit=20", null, ListSerializer(SosEventDto.serializer()))!!
+
+    fun isNetworkError(e: Throwable) = e is IOException
+}

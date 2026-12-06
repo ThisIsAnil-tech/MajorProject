@@ -1,6 +1,9 @@
 # ML — Audio distress classifier
 
-Model file: `ml/models/distress_audio_model.tflite`.
+Model file: `ml/models/distress_audio_model.tflite`, preprocessing config: `ml/models/model_config.json`.
+Everything in `ml/models/` is bundled into the Android app at build time. After retraining, replace the
+`.tflite`, update `model_config.json` to the exact training settings, and rebuild the app. The app runs a
+self-test on start-up and refuses a model whose output does not depend on its input.
 
 Check any model before using it:
 
