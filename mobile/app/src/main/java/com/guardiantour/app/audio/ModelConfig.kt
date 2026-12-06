@@ -1,0 +1,36 @@
+package com.guardiantour.app.audio
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** Mirror of ml/model_config.json — the preprocessing contract between training and the app. */
+@Serializable
+data class ModelConfig(
+    @SerialName("model_file") val modelFile: String,
+    @SerialName("sample_rate") val sampleRate: Int,
+    @SerialName("n_fft") val nFft: Int,
+    @SerialName("hop_length") val hopLength: Int,
+    @SerialName("n_mels") val nMels: Int,
+    @SerialName("n_frames") val nFrames: Int,
+    val fmin: Double = 0.0,
+    val fmax: Double? = null,
+    @SerialName("mel_norm") val melNorm: String? = "slaney",
+    @SerialName("mel_htk") val melHtk: Boolean = false,
+    val power: Double = 2.0,
+    val center: Boolean = true,
+    @SerialName("db_ref") val dbRef: String = "max",
+    @SerialName("top_db") val topDb: Double? = 80.0,
+    val normalization: String = "none",
+    val labels: List<String>,
+    @SerialName("distress_labels") val distressLabels: Map<String, String>,
+    val unconfirmed: List<String> = emptyList(),
+) {
+    /** Number of audio samples that produce exactly [nFrames] frames. */
+    val windowSamples: Int get() = if (center) (nFrames - 1) * hopLength else (nFrames - 1) * hopLength + nFft
+
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true }
+        fun parse(text: String): ModelConfig = json.decodeFromString(serializer(), text)
+    }
+}

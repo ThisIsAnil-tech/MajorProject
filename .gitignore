@@ -40,3 +40,6 @@ ml/runs/
 # OS
 .DS_Store
 Thumbs.db
+
+# Android SDK path (machine-specific)
+mobile/local.properties
