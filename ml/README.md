@@ -28,6 +28,40 @@ inputs. The quantised weights look normal, so the trained network itself has
 collapsed (or the wrong file was exported). It cannot detect anything and must
 be replaced before the Android audio detector is built.
 
+## Retraining (use `train_audio_model.py`)
+
+The earlier Colab notebook produced the collapsed model above. Its log shows why:
+validation accuracy jumps between exactly 0.2080 (= 172/827, every window called
+`background`) and 0.7823 (= 647/827, every window called `screaming`), so the saved
+"best" epoch answers `screaming` for everything. Causes: MobileNetV2 trained from
+scratch on raw dB values (BatchNorm statistics never settle), only 40 glass-break
+windows with a 34× class weight, an extra array dimension (`(4132, 128, 130, 1, 1)`),
+windows of one recording in both train and validation, and early stopping on
+accuracy/loss, which hides a one-class model.
+
+`train_audio_model.py` fixes these: split by recording, per-window standardisation
+(the app does the same), a small CNN, class-balanced batches, background-noise mixing
+and SpecAugment, best epoch chosen by validation macro-F1, a refusal to export a
+one-answer model, a TFLite-vs-Keras check, and it writes `model_config.json` itself.
+
+```bash
+# Colab
+!pip install -q librosa soundfile scikit-learn
+!python train_audio_model.py --data /content/dataset --out /content/out
+```
+
+Then copy `out/distress_audio_model.tflite` and `out/model_config.json` to
+`ml/models/`, run `python ml/tools/check_model.py ml/models/distress_audio_model.tflite`,
+and rebuild the app. `out/report.md` has the test numbers (by recording, no leakage)
+for the paper.
+
+Data matters more than the model: aim for **≥ 100 recordings per distress class**
+from different sources, and **much more background** than distress (street, traffic,
+wind, rain, crowds, talking, music, temple bells, vehicles) - real life is mostly
+background, so too little of it means false alarms. Public sets with suitable
+classes include ESC-50 (`glass_breaking`, `crying_baby`, ambient classes) and
+UrbanSound8K (ambient classes); check each dataset's licence before using it.
+
 ## Preprocessing spec (MUST match training exactly)
 
 The Android app recomputes these features on-device. Any mismatch makes the
