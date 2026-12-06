@@ -65,7 +65,7 @@ object Notifications {
             .setContentText("Tap \"I'm OK\" if this is a false alarm.")
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setOnlyAlertOnce(seconds != SosCountdownStart)
+            .setOnlyAlertOnce(true)
             .setFullScreenIntent(openApp(ctx), true)
             .addAction(0, "I'm OK — cancel", cancel)
             .setOngoing(true)
@@ -73,8 +73,6 @@ object Notifications {
         @Suppress("MissingPermission")
         NotificationManagerCompat.from(ctx).notify(ID_COUNTDOWN, n)
     }
-
-    private const val SosCountdownStart = com.guardiantour.app.sos.SosManager.AUTO_COUNTDOWN_S
 
     fun cancelCountdown(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(ID_COUNTDOWN)
 

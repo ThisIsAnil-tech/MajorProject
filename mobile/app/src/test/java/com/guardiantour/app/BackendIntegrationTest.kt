@@ -9,7 +9,8 @@ import com.guardiantour.app.protocol.SignedFields
 import com.guardiantour.app.protocol.SosCodec
 import com.guardiantour.app.protocol.Trigger
 import com.guardiantour.app.sos.Outbox
-import com.guardiantour.app.sos.SosSender
+import com.guardiantour.app.sos.CommunicationController
+import com.guardiantour.app.sos.SmsResult
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -58,7 +59,9 @@ class BackendIntegrationTest {
         token = null
         val outbox = Outbox(tmp.root)
         outbox.put(Outbox.Entry(payload))
-        assertTrue(SosSender(api, outbox).flushInternet())
+        val comms = CommunicationController(outbox, internet = { p -> api.sendSos(p).let { it.eventId to it.duplicate } },
+            sms = { _, _ -> SmsResult.FAILED }, hasInternet = { true }, gatewayNumber = { null })
+        assertEquals(0, comms.deliverPending().stillPending)
         val sent = outbox.get(payload.sosId)!!
         assertEquals(Outbox.SENT, sent.status)
         println("Internet tier accepted: event ${sent.eventId}")
@@ -89,5 +92,52 @@ class BackendIntegrationTest {
         val risk = api.risk(12.97, 77.59)
         println("Risk at Bengaluru: ${risk.risk} components=${risk.components}")
         assertTrue(risk.risk in 0..100)
+    }
+
+    @Test fun smsTierThroughGatewayAgainstRealBackend() = runTest {
+        assumeTrue("GT_BACKEND_URL not set", base != null)
+        var token: String? = null
+        val api = ApiClient(baseUrl = { base!! }, token = { token })
+        val reg = api.register(RegisterReq("SMS Tester", "+9166" + (10000000..99999999).random(), "kotlin-pass-1"))
+        token = reg.accessToken
+        val key = Base64.getDecoder().decode(api.registerDevice("JVM sms").deviceKey)
+        val gatewayNumber = api.config().smsGatewayNumber ?: "+919900000000"
+
+        val f = SignedFields(UUID.randomUUID(), reg.user.id, 30.0869, 78.2676, 25, Trigger.GPS_STOPPAGE, null, 80,
+            System.currentTimeMillis() / 1000)
+        val payload = SosPayload(sosId = f.sosId.toString(), userId = f.userId, lat = f.lat, lon = f.lon, accuracyM = f.accuracyM,
+            trigger = f.trigger.name, confidence = null, risk = f.risk, createdAt = f.createdAt, sig = SosCodec.sign(f, key))
+        val outbox = Outbox(tmp.root).apply { put(Outbox.Entry(payload)) }
+
+        // Tourist phone: no internet. The SMS "radio" is the gateway phone, which forwards to the server.
+        var online = false
+        val forwarded = mutableListOf<Int>()
+        val comms = CommunicationController(
+            outbox,
+            internet = { p -> api.sendSos(p).let { it.eventId to it.duplicate } },
+            sms = { to, body ->
+                assertEquals(gatewayNumber, to)
+                forwarded += api.forwardSms("+919811111111", body, gatewayToken) // what GatewayForwardWorker does
+                SmsResult.OK
+            },
+            hasInternet = { online },
+            gatewayNumber = { gatewayNumber },
+        )
+        assertEquals(1, comms.deliverPending().viaSms)
+        assertEquals(listOf(200), forwarded)
+        assertEquals(Outbox.PENDING, outbox.get(payload.sosId)!!.status) // phone cannot know yet
+
+        val ev = api.mySos().first { it.sosId == payload.sosId }
+        assertEquals("SMS", ev.firstTier)
+        println("Gateway delivered SOS as SMS tier: event ${ev.id}, trigger ${ev.trigger}")
+
+        // Internet comes back: the phone gets its confirmation; the server still has ONE event.
+        online = true
+        comms.deliverPending()
+        val e = outbox.get(payload.sosId)!!
+        assertEquals(Outbox.SENT, e.status)
+        assertEquals("SMS", e.sentVia)
+        assertEquals(ev.id, e.eventId)
+        assertEquals(1, api.mySos().count { it.sosId == payload.sosId })
     }
 }

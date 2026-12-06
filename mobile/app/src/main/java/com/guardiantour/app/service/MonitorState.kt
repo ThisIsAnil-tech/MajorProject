@@ -14,6 +14,11 @@ data class MonitorState(
     val risk: Int = 0,
     val zoneName: String? = null,
     val riskUpdatedAt: Long = 0,
+    val gpsActive: Boolean = false,
+    val stillCount: Int = 0,
+    val inZone: String? = null,
+    val zonesCached: Int = 0,
+    val lastFixAccuracyM: Float? = null,
 ) {
     companion object { val flow = MutableStateFlow(MonitorState()) }
 }

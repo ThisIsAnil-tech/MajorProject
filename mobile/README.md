@@ -18,8 +18,12 @@ Kotlin + Jetpack Compose, minSdk 26 (Android 8), target 36, compileSdk 37.2.
 | Signed SOS (protocol v1), persistent outbox, internet delivery with retries (WorkManager) | `protocol/`, `sos/` |
 | Risk score refresh every 15 min (adaptive threshold) | `GuardianApp.kt` |
 | "I'm safe" cancels a sent SOS | `sos/SosManager.kt` |
+| GPS abnormal stoppage (paper Alg. 2): 60 s fixes, < 25 m moved, 20 checks (~20 min) inside a high-risk zone, 30 s countdown | `detection/GpsAnalyzer.kt` |
+| High-risk zones cached on the phone (±0.5° around the user) for offline use | `geo/ZoneRepository.kt` |
+| Tier selection internet → SMS (paper Eq. 9), SMS pacing, resend policy | `sos/CommunicationController.kt` |
+| SMS gateway mode: forwards received SOS SMS to the server | `gateway/Gateway.kt`, [guide](../docs/sms-gateway.md) |
 
-Coming next: GPS stoppage detection, offline zones, SMS tier (Phase 4); mesh (Phase 6).
+Coming next: mesh (Phase 6).
 
 ## Build
 
@@ -56,6 +60,8 @@ GT_BACKEND_URL=http://127.0.0.1:8000 ./gradlew testDebugUnitTest
 `BackendIntegrationTest` registers a user, gets a device key, sends a Kotlin-signed SOS through the
 real outbox/sender while logged out, sends the same SOS as SMS through the gateway webhook (must be
 recognised as the same event), checks a tampered SOS is refused, cancels it, and reads the risk score.
+`smsTierThroughGatewayAgainstRealBackend` runs the SMS chain: phone offline → SMS → gateway forward →
+server stores it as an SMS-tier event → internet returns → the phone gets its confirmation, one event only.
 
 ## Audio model status
 

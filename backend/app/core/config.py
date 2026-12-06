@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     jwt_secret: str = _DEV_JWT
     jwt_expire_minutes: int = 60 * 24 * 7
     sms_gateway_token: str = _DEV_GATEWAY
+    # Phone number (E.164) of the SMS gateway phone/provider that receives Tier-2 SOS SMS.
+    sms_gateway_number: str = ""
     # base64 of 32 random bytes; encrypts device HMAC keys at rest (AES-256-GCM)
     key_encryption_key: str = _DEV_KEK
     cors_origins: str = "http://localhost:5173"

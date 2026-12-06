@@ -60,6 +60,7 @@ fun HomeScreen(c: AppContainer, onContacts: () -> Unit, onSettings: () -> Unit) 
         add(Manifest.permission.RECORD_AUDIO)
         add(Manifest.permission.ACCESS_FINE_LOCATION)
         add(Manifest.permission.ACCESS_COARSE_LOCATION)
+        add(Manifest.permission.SEND_SMS) // Tier 2: SOS by SMS when there is no internet
         if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
     }.toTypedArray()
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
@@ -95,6 +96,16 @@ fun HomeScreen(c: AppContainer, onContacts: () -> Unit, onSettings: () -> Unit) 
                             style = MaterialTheme.typography.bodySmall)
                     }
                     else -> Text("Audio detection off: ${state.audioProblem ?: "starting…"}", color = MaterialTheme.colorScheme.error)
+                }
+                if (state.running) {
+                    Text(
+                        when {
+                            !state.gpsActive -> "GPS stoppage check off (location permission needed)"
+                            state.inZone != null -> "In high-risk zone \"${state.inZone}\" · not moved for ${state.stillCount} min"
+                            else -> "GPS stoppage check on (only inside ${state.zonesCached} cached high-risk zones)"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
                 hint?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
@@ -136,8 +147,12 @@ fun HomeScreen(c: AppContainer, onContacts: () -> Unit, onSettings: () -> Unit) 
                         Text("${e.payload.trigger.lowercase().replace('_', ' ')} · $time", fontWeight = FontWeight.Bold)
                         Text(
                             when (e.status) {
-                                Outbox.PENDING -> "Waiting for network… (${e.attempts} attempts)"
-                                Outbox.SENT -> "Delivered via ${e.sentVia?.lowercase()}"
+                                Outbox.PENDING -> if (e.smsSentAt != null) {
+                                    "Sent by SMS (${e.smsCount}×) at ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(e.smsSentAt))} — confirmation when internet returns"
+                                } else {
+                                    "Waiting for network… (${e.lastError ?: "${e.attempts} attempts"})"
+                                }
+                                Outbox.SENT -> "Delivered (first via ${e.sentVia?.lowercase()})"
                                 Outbox.CANCELLED -> "Cancelled — you marked yourself safe"
                                 else -> "Rejected by server: ${e.lastError}"
                             },

@@ -28,7 +28,7 @@ class SosManager(
     private val session: Session,
     private val location: LocationProvider,
     private val outbox: Outbox,
-    private val sender: SosSender,
+    private val comms: CommunicationController,
 ) {
     data class Pending(val trigger: Trigger, val confidence: Int?, val secondsLeft: Int)
 
@@ -40,6 +40,8 @@ class SosManager(
 
     companion object {
         const val AUTO_COUNTDOWN_S = 10
+        /** GPS stoppage is usually a rest break: give the user longer to cancel. */
+        const val GPS_COUNTDOWN_S = 30
         /** Accuracy reported when no location at all is available. */
         const val UNKNOWN_ACCURACY_M = 1_000_000
     }
@@ -48,8 +50,9 @@ class SosManager(
     @Synchronized
     fun raise(trigger: Trigger, confidence: Int?) {
         if (countdown?.isActive == true) return
+        val seconds = if (trigger == Trigger.GPS_STOPPAGE) GPS_COUNTDOWN_S else AUTO_COUNTDOWN_S
         countdown = scope.launch {
-            for (s in AUTO_COUNTDOWN_S downTo 1) {
+            for (s in seconds downTo 1) {
                 _pending.value = Pending(trigger, confidence, s)
                 Notifications.showCountdown(context, trigger, s)
                 delay(1000)
@@ -98,8 +101,8 @@ class SosManager(
         outbox.put(Outbox.Entry(payload))
         refresh()
         Notifications.showSent(context, trigger)
-        SendWorker.enqueue(context) // guaranteed retry, even after the app is killed
-        sender.flushInternet()      // immediate attempt
+        SendWorker.enqueue(context) // guaranteed internet retry, even after the app is killed
+        comms.deliverPending()      // immediate attempt: internet, else SMS
         refresh()
     }
 

@@ -13,11 +13,16 @@ import androidx.work.WorkerParameters
 import com.guardiantour.app.GuardianApp
 import java.util.concurrent.TimeUnit
 
-/** Delivers every pending SOS in the outbox over the internet; WorkManager retries until it succeeds. */
+/**
+ * Runs whenever a network is available and retries until every pending SOS is confirmed
+ * by the server, even after the app was killed or the phone restarted.
+ */
 class SendWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
-        val sender = (applicationContext as GuardianApp).container.sosSender
-        return if (sender.flushInternet()) Result.success() else Result.retry()
+        val c = (applicationContext as GuardianApp).container
+        c.comms.deliverPending()
+        c.sosManager.refresh()
+        return if (c.outbox.pending().isEmpty()) Result.success() else Result.retry()
     }
 
     companion object {
@@ -29,7 +34,7 @@ class SendWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                 .setBackoffCriteria(BackoffPolicy.LINEAR, 15, TimeUnit.SECONDS)
                 .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                 .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(NAME, ExistingWorkPolicy.REPLACE, req)
+            WorkManager.getInstance(context).enqueueUniqueWork(NAME, ExistingWorkPolicy.KEEP, req)
         }
     }
 }

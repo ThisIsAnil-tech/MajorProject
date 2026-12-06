@@ -41,6 +41,22 @@ class Session(context: Context, private val secure: SecureStore) {
         get() = prefs.getString("zone_name", null)
         set(v) = prefs.edit().putString("zone_name", v).apply()
 
+    /** Number SOS SMS are sent to (from GET /config, can be overridden in Settings). */
+    var gatewayNumber: String?
+        get() = prefs.getString("gateway_number", null)?.takeIf { it.isNotBlank() }
+        set(v) = prefs.edit().putString("gateway_number", v?.trim()).apply()
+
+    /** Gateway mode: this phone receives SOS SMS and forwards them to the server. */
+    var gatewayMode: Boolean
+        get() = prefs.getBoolean("gateway_mode", false)
+        set(v) = prefs.edit().putBoolean("gateway_mode", v).apply()
+    var gatewayToken: String?
+        get() = secure.getString("gateway_token")
+        set(v) = secure.putString("gateway_token", v?.trim()?.takeIf { it.isNotEmpty() })
+    var gatewayStatus: String
+        get() = prefs.getString("gateway_status", "No SMS forwarded yet") ?: ""
+        set(v) = prefs.edit().putString("gateway_status", v).apply()
+
     private fun loadUser(): User? {
         val id = secure.getString("user_id") ?: return null
         return User(id, prefs.getString("user_name", "") ?: "", prefs.getString("user_phone", "") ?: "")
@@ -60,7 +76,9 @@ class Session(context: Context, private val secure: SecureStore) {
     }
 
     fun signOut() {
+        val gwToken = gatewayToken
         secure.clear()
+        gatewayToken = gwToken // gateway mode is a property of the phone, not of the user
         prefs.edit().remove("user_name").remove("user_phone").putBoolean("monitoring_wanted", false).apply()
         _user.value = null
     }

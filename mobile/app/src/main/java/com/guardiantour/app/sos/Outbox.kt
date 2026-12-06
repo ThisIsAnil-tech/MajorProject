@@ -21,6 +21,9 @@ class Outbox(dir: File) {
         val sentVia: String? = null,
         val eventId: String? = null,
         val queuedAt: Long = System.currentTimeMillis(),
+        /** When the last SMS copy was handed to the network (Tier 2), and how many were sent. */
+        val smsSentAt: Long? = null,
+        val smsCount: Int = 0,
     )
 
     companion object {

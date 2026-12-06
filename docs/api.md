@@ -5,6 +5,7 @@ Auth: `Authorization: Bearer <token>` from register/login.
 
 | Method | Path | Who | Purpose |
 |---|---|---|---|
+| GET | `/api/v1/config` | anyone | Public settings the app caches (SMS gateway number) |
 | POST | `/api/v1/auth/register` | anyone | Tourist sign-up → token |
 | POST | `/api/v1/auth/login` | anyone | Login with phone + password → token |
 | GET | `/api/v1/auth/me` | logged in | Current user |

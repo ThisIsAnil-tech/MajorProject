@@ -13,6 +13,14 @@ import com.guardiantour.app.GuardianApp
 import com.guardiantour.app.audio.AudioMonitor
 import com.guardiantour.app.audio.DistressClassifier
 import com.guardiantour.app.detection.DecisionEngine
+import com.guardiantour.app.detection.GpsAnalyzer
+import com.guardiantour.app.protocol.Trigger
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import android.os.Looper
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
@@ -21,8 +29,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Foreground service that keeps detection running with the screen off:
- * audio distress detection + periodic risk refresh (adaptive threshold).
- * GPS anomaly detection is added in Phase 4.
+ * audio distress detection, GPS abnormal-stoppage detection, periodic risk/zone refresh
+ * and a delivery loop that keeps retrying pending SOS (internet, then SMS).
  */
 class MonitoringService : LifecycleService() {
     private val container by lazy { (application as GuardianApp).container }
@@ -30,6 +38,9 @@ class MonitoringService : LifecycleService() {
     private var classifier: DistressClassifier? = null
     private val engine = DecisionEngine()
     private var riskJob: Job? = null
+    private var deliveryJob: Job? = null
+    private val gps = GpsAnalyzer()
+    private var locationCallback: LocationCallback? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
@@ -50,7 +61,9 @@ class MonitoringService : LifecycleService() {
         }
         MonitorState.flow.update { it.copy(running = true) }
         if (hasMic) startAudio() else MonitorState.flow.update { it.copy(audioActive = false, audioProblem = "Microphone permission not granted") }
+        if (hasLoc) startGps() else MonitorState.flow.update { it.copy(gpsActive = false) }
         startRiskRefresh()
+        startDeliveryLoop()
         return START_STICKY
     }
 
@@ -77,6 +90,39 @@ class MonitoringService : LifecycleService() {
         MonitorState.flow.update { it.copy(audioActive = true, audioProblem = null) }
     }
 
+    @android.annotation.SuppressLint("MissingPermission") // checked in onStartCommand
+    private fun startGps() {
+        if (locationCallback != null) return
+        val req = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, GPS_INTERVAL_MS)
+            .setMinUpdateIntervalMillis(GPS_INTERVAL_MS / 2)
+            .build()
+        val cb = object : LocationCallback() {
+            override fun onLocationResult(result: LocationResult) {
+                val loc = result.lastLocation ?: return
+                val zone = container.zones.zoneAt(loc.latitude, loc.longitude)
+                val alert = gps.onFix(GpsAnalyzer.Fix(loc.latitude, loc.longitude, loc.accuracy), inHighRiskZone = zone != null)
+                MonitorState.flow.update { it.copy(gpsActive = true, stillCount = gps.count, inZone = zone?.name, lastFixAccuracyM = loc.accuracy) }
+                if (alert) container.sosManager.raise(Trigger.GPS_STOPPAGE, null)
+            }
+        }
+        LocationServices.getFusedLocationProviderClient(this).requestLocationUpdates(req, cb, Looper.getMainLooper())
+        locationCallback = cb
+        MonitorState.flow.update { it.copy(gpsActive = true) }
+    }
+
+    private fun startDeliveryLoop() {
+        if (deliveryJob?.isActive == true) return
+        deliveryJob = lifecycleScope.launch {
+            while (isActive) {
+                delay(DELIVERY_RETRY_MS)
+                if (container.outbox.pending().isNotEmpty()) {
+                    container.comms.deliverPending()
+                    container.sosManager.refresh()
+                }
+            }
+        }
+    }
+
     private fun startRiskRefresh() {
         if (riskJob?.isActive == true) return
         riskJob = lifecycleScope.launch {
@@ -88,14 +134,17 @@ class MonitoringService : LifecycleService() {
     }
 
     override fun onDestroy() {
-        audio?.stop(); classifier?.close(); riskJob?.cancel()
-        MonitorState.flow.update { it.copy(running = false, audioActive = false) }
+        audio?.stop(); classifier?.close(); riskJob?.cancel(); deliveryJob?.cancel()
+        locationCallback?.let { LocationServices.getFusedLocationProviderClient(this).removeLocationUpdates(it) }
+        MonitorState.flow.update { it.copy(running = false, audioActive = false, gpsActive = false) }
         super.onDestroy()
     }
 
     companion object {
         private const val ACTION_STOP = "stop"
         private const val RISK_REFRESH_MS = 15 * 60 * 1000L
+        private const val GPS_INTERVAL_MS = 60_000L
+        private const val DELIVERY_RETRY_MS = 60_000L
 
         fun start(ctx: Context) = ContextCompat.startForegroundService(ctx, Intent(ctx, MonitoringService::class.java))
         fun stop(ctx: Context) = ctx.startService(Intent(ctx, MonitoringService::class.java).setAction(ACTION_STOP))

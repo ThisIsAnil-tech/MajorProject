@@ -77,5 +77,17 @@ class ApiClient(
     suspend fun cancelSos(sosId: String) { call<Unit>("POST", "/api/v1/sos/$sosId/cancel", null, null) }
     suspend fun mySos() = call("GET", "/api/v1/sos/mine?limit=20", null, ListSerializer(SosEventDto.serializer()))!!
 
+    suspend fun zones(minLon: Double, minLat: Double, maxLon: Double, maxLat: Double) =
+        call("GET", "/api/v1/zones?bbox=$minLon,$minLat,$maxLon,$maxLat", null, ListSerializer(com.guardiantour.app.geo.Zone.serializer()))!!
+    suspend fun config() = call("GET", "/api/v1/config", null, ConfigDto.serializer(), auth = false)!!
+
+    /** Gateway mode: forward a received SOS SMS. Returns the HTTP status code. */
+    suspend fun forwardSms(from: String, body: String, gatewayToken: String): Int = withContext(Dispatchers.IO) {
+        val req = Request.Builder().url(baseUrl().trimEnd('/') + "/api/v1/sms/inbound")
+            .header("X-Gateway-Token", gatewayToken)
+            .post(body(GatewaySmsReq(from, body), GatewaySmsReq.serializer())).build()
+        http.newCall(req).execute().use { it.code }
+    }
+
     fun isNetworkError(e: Throwable) = e is IOException
 }

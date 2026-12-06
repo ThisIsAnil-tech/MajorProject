@@ -14,7 +14,15 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Alignment
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.Manifest
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,14 +40,44 @@ import com.guardiantour.app.service.MonitoringService
 fun SettingsScreen(c: AppContainer, onDone: () -> Unit) {
     val ctx = LocalContext.current
     var url by remember { mutableStateOf(c.session.serverUrl) }
+    var gwNumber by remember { mutableStateOf(c.session.gatewayNumber ?: "") }
+    var gwMode by remember { mutableStateOf(c.session.gatewayMode) }
+    var gwToken by remember { mutableStateOf(c.session.gatewayToken ?: "") }
+    val smsPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        gwMode = ok; c.session.gatewayMode = ok
+    }
     val pm = ctx.getSystemService(PowerManager::class.java)
     val user by c.session.user.collectAsState()
     val loggedIn = user != null
 
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Settings", style = MaterialTheme.typography.titleLarge)
         OutlinedTextField(url, { url = it }, label = { Text("Server URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Button(onClick = { c.session.serverUrl = url; onDone() }, modifier = Modifier.fillMaxWidth()) { Text("Save server") }
+        OutlinedTextField(gwNumber, { gwNumber = it.filter { ch -> ch.isDigit() || ch == '+' } },
+            label = { Text("SMS gateway number (filled in from the server)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Button(onClick = {
+            c.session.serverUrl = url
+            c.session.gatewayNumber = gwNumber.ifBlank { null }
+            onDone()
+        }, modifier = Modifier.fillMaxWidth()) { Text("Save") }
+
+        Text("SMS gateway mode", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Turn this on only on the spare phone whose SIM number is the gateway number. It forwards every SOS SMS it receives to the server.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("This phone is the SMS gateway", modifier = Modifier.weight(1f))
+            Switch(checked = gwMode, onCheckedChange = { on ->
+                if (on) smsPerm.launch(Manifest.permission.RECEIVE_SMS) else { gwMode = false; c.session.gatewayMode = false }
+            })
+        }
+        if (gwMode) {
+            OutlinedTextField(gwToken, { gwToken = it }, label = { Text("Gateway token (SMS_GATEWAY_TOKEN on the server)") },
+                singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedButton(onClick = { c.session.gatewayToken = gwToken }, modifier = Modifier.fillMaxWidth()) { Text("Save token") }
+            Text(c.session.gatewayStatus, style = MaterialTheme.typography.bodySmall)
+        }
 
         if (!pm.isIgnoringBatteryOptimizations(ctx.packageName)) {
             Text(

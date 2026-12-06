@@ -58,3 +58,6 @@ data class SosEventDto(
     @SerialName("first_tier") val firstTier: String,
     @SerialName("received_at") val receivedAt: String,
 )
+
+@Serializable data class ConfigDto(@SerialName("sms_gateway_number") val smsGatewayNumber: String? = null)
+@Serializable data class GatewaySmsReq(val from: String, val body: String)

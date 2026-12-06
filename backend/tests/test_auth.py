@@ -50,3 +50,10 @@ async def test_only_admin_creates_staff(client):
     admin = await staff_headers(client, "admin")
     r = await client.post("/api/v1/auth/staff", json=body, headers=admin)
     assert r.status_code == 201 and r.json()["role"] == "responder"
+
+
+async def test_public_config(client):
+    r = await client.get("/api/v1/config")
+    assert r.status_code == 200
+    assert r.json()["protocol_version"] == 1
+    assert "sms_gateway_number" in r.json()

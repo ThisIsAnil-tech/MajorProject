@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
 from app.core.db import close_client, ensure_indexes, get_db
-from app.routers import auth, contacts, devices, risk, sms, sos, zones
+from app.routers import auth, config, contacts, devices, risk, sms, sos, zones
 
 
 @asynccontextmanager
@@ -28,7 +28,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-for r in (auth, devices, contacts, sos, sms, risk, zones):
+for r in (auth, config, devices, contacts, sos, sms, risk, zones):
     app.include_router(r.router)
 
 
