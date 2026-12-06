@@ -1,6 +1,29 @@
 # ML — Audio distress classifier
 
-Place the trained model at `ml/models/distress_classifier.tflite`.
+Model file: `ml/models/distress_audio_model.tflite`.
+
+Check any model before using it:
+
+```bash
+pip install -r ml/requirements.txt
+python ml/tools/check_model.py ml/models/distress_audio_model.tflite
+```
+
+## ⚠️ Status of the uploaded model (checked 2026-12-06): FAILS
+
+| Property | Found in the file | Paper says |
+|---|---|---|
+| Input | `[1, 128, 130, 1]` float32 (128 Mel bins × 130 frames) | 64 Mel bins |
+| Backbone | `mobilenetv2_1.00_128` (α = 1.0) | α = 0.35 |
+| Output | `[1, 3]` softmax | 3 classes |
+| Weights | int8 dynamic-range quantised, 2.5 MB | — |
+| **Behaviour** | **Same output `[0.278, 0.003, 0.719]` for every input** (zeros, noise, ±1000, real glass-break, wind, rain, footsteps clips) | — |
+
+Layer-by-layer tracing shows the input's influence shrinks block by block
+until the final logits differ by < 0.002 between completely different
+inputs. The quantised weights look normal, so the trained network itself has
+collapsed (or the wrong file was exported). It cannot detect anything and must
+be replaced before the Android audio detector is built.
 
 ## Preprocessing spec (MUST match training exactly)
 
