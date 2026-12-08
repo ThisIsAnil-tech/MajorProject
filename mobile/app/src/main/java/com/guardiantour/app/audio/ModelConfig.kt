@@ -25,11 +25,19 @@ data class ModelConfig(
     val labels: List<String>,
     @SerialName("distress_labels") val distressLabels: Map<String, String>,
     val unconfirmed: List<String> = emptyList(),
+    /**
+     * Loudness gate. The features are normalised per window, so the model cannot tell
+     * a quiet room from a loud sound: a faint fan or charger whine looks like a scream.
+     * Windows whose loudest 100 ms stays below this level (dBFS) are treated as
+     * background without running the model. null turns the gate off.
+     */
+    @SerialName("min_level_dbfs") val minLevelDbfs: Double? = DEFAULT_MIN_LEVEL_DBFS,
 ) {
     /** Number of audio samples that produce exactly [nFrames] frames. */
     val windowSamples: Int get() = if (center) (nFrames - 1) * hopLength else (nFrames - 1) * hopLength + nFft
 
     companion object {
+        const val DEFAULT_MIN_LEVEL_DBFS = -50.0
         private val json = Json { ignoreUnknownKeys = true }
         fun parse(text: String): ModelConfig = json.decodeFromString(serializer(), text)
     }

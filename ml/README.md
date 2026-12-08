@@ -34,6 +34,22 @@ threshold reduce this, but false alarms in the field are the main risk to measur
 The previous model (MobileNetV2, 128 Mel bins) collapsed: it gave the same output
 for every input. Its notebook is analysed below.
 
+### Known weakness and the loudness gate (2026-12-08)
+
+Features are standardised per window with `ref=max`, so the model never sees how loud
+a window is. A quiet room with a faint steady tone is blown up to full contrast:
+pink noise at -70 dBFS plus a 1 kHz tone at -75 dBFS scores 0.90 "screaming", and a
+plain 1 kHz tone scores 1.00. On a phone this made almost every quiet window a false
+alarm, and each false alarm then blocked detection for the 60 s cooldown.
+
+The app now skips the model when the loudest 100 ms of a window is below
+`min_level_dbfs` (default -50 dBFS, in `model_config.json`) and counts the window as
+background. It also records with `VOICE_RECOGNITION` (no automatic gain on most
+phones) instead of `MIC`. Every inference line in the field log has `level_dbfs` and
+`gated`: use them to tune the gate per phone. The lasting fix is to retrain with
+quiet and tonal background windows (fans, chargers, beeps, ringtones) in the
+background class.
+
 ## Retraining (use `train_audio_model.py`)
 
 After retraining, also run `python ml/tools/gen_model_fixture.py` so the app test checks the new config.

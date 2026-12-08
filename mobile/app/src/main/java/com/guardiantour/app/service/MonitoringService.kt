@@ -82,13 +82,14 @@ class MonitoringService : LifecycleService() {
             return
         }
         classifier = c
-        audio = AudioMonitor(c, onResult = { probs, ms ->
+        audio = AudioMonitor(c, onResult = { probs, ms, level, gated ->
             val w = c.toWindowResult(probs)
             val risk = container.session.cachedRisk
             MonitorState.flow.update {
                 it.copy(lastDistress = w.distress, lastLabel = w.label?.name, lastInferenceMs = ms, threshold = DecisionEngine.threshold(risk))
             }
-            FieldLog.log("inference", "ms" to ms, "p" to (Math.round(w.distress * 1000) / 1000.0), "label" to w.label?.name)
+            FieldLog.log("inference", "ms" to ms, "p" to (Math.round(w.distress * 1000) / 1000.0), "label" to w.label?.name,
+                "level_dbfs" to (Math.round(level * 10) / 10.0), "gated" to gated)
             engine.onWindow(w, risk, android.os.SystemClock.elapsedRealtime())?.let { d ->
                 FieldLog.log("detection", "trigger" to d.trigger.name, "confidence" to d.confidence, "threshold" to DecisionEngine.threshold(risk))
                 container.sosManager.raise(d.trigger, d.confidence)

@@ -38,6 +38,7 @@ N_MELS = 64  # paper §IV-A
 N_FRAMES = 130
 WINDOW = (N_FRAMES - 1) * HOP  # 33 024 samples = 2.06 s; center=True gives exactly N_FRAMES frames
 TOP_DB = 80.0
+MIN_LEVEL_DBFS = -50.0  # app skips the model for windows whose loudest 100 ms is quieter
 NORMALIZATION = "standardize"  # per-window mean/std; the app implements the same
 DISTRESS = {"glass_break": "GLASS_BREAK", "screaming": "SCREAM"}  # folder name -> app trigger
 AUDIO_EXT = {".wav", ".mp3", ".flac", ".ogg", ".m4a"}
@@ -74,6 +75,9 @@ def model_config(labels: list[str]) -> dict:
         "labels": labels,
         "distress_labels": {k: v for k, v in DISTRESS.items() if k in labels},
         "unconfirmed": [],
+        # Loudness gate applied by the app before the model: per-window standardisation
+        # hides absolute level, so quiet windows (below this dBFS) count as background.
+        "min_level_dbfs": MIN_LEVEL_DBFS,
     }
 
 

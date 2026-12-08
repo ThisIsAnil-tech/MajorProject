@@ -16,3 +16,22 @@ fun normaliseFeatures(config: ModelConfig, db: Array<FloatArray>): Array<FloatAr
     }
     else -> db
 }
+
+/**
+ * Level of the loudest [blockMs] block of [samples] (floats in [-1, 1]), in dBFS.
+ * Used for the loudness gate (model_config.json "min_level_dbfs"). A quiet room is
+ * usually far below the default gate; check real levels in the field log ("level_dbfs").
+ */
+fun peakLevelDbfs(samples: FloatArray, sampleRate: Int, blockMs: Int = 100): Double {
+    val block = maxOf(1, sampleRate * blockMs / 1000)
+    var best = 0.0
+    var i = 0
+    while (i < samples.size) {
+        val end = minOf(samples.size, i + block)
+        var sq = 0.0
+        for (k in i until end) sq += samples[k].toDouble() * samples[k]
+        best = maxOf(best, sq / (end - i))
+        i = end
+    }
+    return 10.0 * kotlin.math.log10(maxOf(best, 1e-12))
+}
