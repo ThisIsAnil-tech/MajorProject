@@ -1,11 +1,13 @@
 package com.guardiantour.app.mesh
 
 import android.Manifest
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.nearby.Nearby
 import com.google.android.gms.nearby.connection.AdvertisingOptions
 import com.google.android.gms.nearby.connection.ConnectionInfo
@@ -107,19 +109,45 @@ class NearbyMesh(private val ctx: Context, private val scope: CoroutineScope) : 
         if (running) return true
         if (!hasPermissions(ctx)) { lastError = "Nearby devices permission not granted"; return false }
         this.router = router
+        if (!bluetoothOn(ctx)) { lastError = BLUETOOTH_OFF; return false }
         val strategy = Strategy.P2P_CLUSTER
-        return try {
-            client.startAdvertising(router.nodeId, SERVICE_ID, lifecycle, AdvertisingOptions.Builder().setStrategy(strategy).build()).await()
-            client.startDiscovery(SERVICE_ID, discovery, DiscoveryOptions.Builder().setStrategy(strategy).build()).await()
-            running = true
-            lastError = null
-            true
-        } catch (e: Exception) {
-            // e.g. Bluetooth off, or Google Play services missing/outdated
-            lastError = e.message ?: e.javaClass.simpleName
-            client.stopAdvertising(); client.stopDiscovery()
-            false
+        for (attempt in 1..2) {
+            try {
+                client.startAdvertising(router.nodeId, SERVICE_ID, lifecycle, AdvertisingOptions.Builder().setStrategy(strategy).build()).await()
+                client.startDiscovery(SERVICE_ID, discovery, DiscoveryOptions.Builder().setStrategy(strategy).build()).await()
+                running = true
+                lastError = null
+                return true
+            } catch (e: Exception) {
+                client.stopAdvertising(); client.stopDiscovery()
+                val code = (e as? ApiException)?.statusCode
+                // A previous run of the service may still hold Nearby; stopping both and retrying once clears it.
+                val stale = code == ConnectionsStatusCodes.STATUS_ALREADY_ADVERTISING ||
+                    code == ConnectionsStatusCodes.STATUS_ALREADY_DISCOVERING ||
+                    code == ConnectionsStatusCodes.STATUS_ALREADY_HAVE_ACTIVE_STRATEGY
+                if (stale && attempt == 1) continue
+                lastError = explain(code, e)
+                Log.w(TAG, "Nearby start failed: ${e.message}")
+                return false
+            }
         }
+        return false
+    }
+
+    /** Turns a Nearby failure into something the user can act on. */
+    private fun explain(code: Int?, e: Exception): String = when (code) {
+        ConnectionsStatusCodes.STATUS_RADIO_ERROR ->
+            if (!bluetoothOn(ctx)) BLUETOOTH_OFF
+            else "Bluetooth / Wi-Fi radio busy. Turn OFF this phone's mobile hotspot, turn Wi-Fi and Bluetooth ON, then tap Try again. (code 8007)"
+        ConnectionsStatusCodes.STATUS_BLUETOOTH_ERROR -> "Bluetooth error. Turn Bluetooth off and on again, then tap Try again."
+        ConnectionsStatusCodes.MISSING_PERMISSION_BLUETOOTH_SCAN,
+        ConnectionsStatusCodes.MISSING_PERMISSION_BLUETOOTH_ADVERTISE,
+        ConnectionsStatusCodes.MISSING_PERMISSION_BLUETOOTH_CONNECT,
+        ConnectionsStatusCodes.MISSING_PERMISSION_NEARBY_WIFI_DEVICES,
+        ConnectionsStatusCodes.MISSING_PERMISSION_ACCESS_FINE_LOCATION,
+        ConnectionsStatusCodes.MISSING_PERMISSION_ACCESS_COARSE_LOCATION ->
+            "Permission missing. Allow \"Nearby devices\" and Location for GuardianTour in phone Settings → Apps."
+        else -> (e.message ?: e.javaClass.simpleName) + " — check that Google Play services is up to date."
     }
 
     fun stop() {
@@ -137,3 +165,8 @@ class NearbyMesh(private val ctx: Context, private val scope: CoroutineScope) : 
         } ?: false
     }
 }
+
+const val BLUETOOTH_OFF = "Bluetooth is off. Turn it on to use the mesh."
+
+fun bluetoothOn(ctx: Context): Boolean =
+    ctx.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true

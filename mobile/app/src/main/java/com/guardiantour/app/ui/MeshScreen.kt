@@ -1,5 +1,10 @@
 package com.guardiantour.app.ui
 
+import android.bluetooth.BluetoothAdapter
+import android.content.Intent
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,6 +38,8 @@ import androidx.compose.ui.unit.sp
 import com.guardiantour.app.AppContainer
 import com.guardiantour.app.mesh.MeshRouter
 import com.guardiantour.app.mesh.MeshService
+import com.guardiantour.app.mesh.bluetoothOn
+import kotlinx.coroutines.flow.update
 import com.guardiantour.app.service.MonitorState
 import java.text.DateFormat
 import java.util.Date
@@ -55,6 +63,11 @@ fun MeshScreen(c: AppContainer) {
     val s by MonitorState.flow.collectAsState()
     val link = rememberLink(c)
     var relay by remember { mutableStateOf(c.session.meshRelay) }
+    fun retry() {
+        MonitorState.flow.update { it.copy(meshProblem = null) }
+        MeshService.start(ctx)
+    }
+    val enableBt = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { retry() }
 
     Column(Modifier.fillMaxWidth().background(g.bg)) {
         AppHeader(s.risk, s.riskUpdatedAt > 0)
@@ -82,6 +95,20 @@ fun MeshScreen(c: AppContainer) {
                     },
                     style = MaterialTheme.typography.bodySmall, color = if (s.meshProblem != null) g.danger else g.textSecondary,
                 )
+                if (s.meshProblem != null && relay) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!bluetoothOn(ctx)) {
+                            OutlinedButton(onClick = {
+                                try {
+                                    enableBt.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+                                } catch (_: Exception) {
+                                    ctx.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                }
+                            }) { Text("Turn on Bluetooth") }
+                        }
+                        OutlinedButton(onClick = { retry() }) { Text("Try again") }
+                    }
+                }
             }
 
             // ---- path to a phone with internet ----
