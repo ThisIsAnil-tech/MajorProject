@@ -1,9 +1,10 @@
 import "leaflet/dist/leaflet.css";
-import { type LatLngBoundsExpression, latLngBounds } from "leaflet";
+import { divIcon, type LatLngBoundsExpression, latLngBounds } from "leaflet";
 import { type ReactNode, useEffect, useRef } from "react";
-import { Circle, CircleMarker, MapContainer, Polygon, TileLayer, Tooltip, useMap } from "react-leaflet";
+import { Circle, CircleMarker, MapContainer, Marker, Polygon, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
 import type { SosEvent, Zone } from "./api";
-import { hasLocation, STATUS_STYLE, TRIGGER_LABEL } from "./format";
+import { fmtClock, hasLocation, STATUS_STYLE, TRIGGER_LABEL } from "./format";
+import { bearing, distanceM, fmtDistance, type HopPoint, located } from "./route";
 
 const INDIA_CENTER: [number, number] = [20.6, 78.9];
 
@@ -23,15 +24,26 @@ export function BaseMap({ children, className }: { children?: ReactNode; classNa
 }
 
 /** Fits the view to the given points once, and again when the set of ids changes. */
-export function FitTo({ points, keyOf }: { points: [number, number][]; keyOf: string }) {
+export function FitTo({
+  points,
+  keyOf,
+  padRight = 40,
+  maxZoom = 14,
+}: {
+  points: [number, number][];
+  keyOf: string;
+  /** Extra room on the right, e.g. for the details drawer that covers the map. */
+  padRight?: number;
+  maxZoom?: number;
+}) {
   const map = useMap();
   const last = useRef("");
   useEffect(() => {
     if (!points.length || keyOf === last.current) return;
     last.current = keyOf;
     const b: LatLngBoundsExpression = latLngBounds(points);
-    map.fitBounds(b, { padding: [40, 40], maxZoom: 14 });
-  }, [map, points, keyOf]);
+    map.fitBounds(b, { paddingTopLeft: [40, 40], paddingBottomRight: [padRight, 40], maxZoom });
+  }, [map, points, keyOf, padRight, maxZoom]);
   return null;
 }
 
@@ -112,3 +124,74 @@ export function EventMarkers({ events, selectedId, onSelect }: { events: SosEven
     </>
   );
 }
+
+const HOP_COLOR: Record<HopPoint["kind"], string> = {
+  sender: "var(--critical)",
+  relay: "var(--accent)",
+  uploader: "var(--good)",
+  server: "var(--ink-2)",
+};
+
+const hopIcon = (p: HopPoint) =>
+  divIcon({
+    className: "",
+    html: `<span class="hop-pin hop-${p.kind}">${p.kind === "sender" ? "SOS" : p.index}</span>`,
+    iconSize: [30, 30],
+    iconAnchor: [15, 15],
+  });
+
+const arrowIcon = (deg: number) =>
+  divIcon({
+    className: "",
+    html: `<span class="hop-arrow" style="transform: rotate(${deg - 90}deg)">➤</span>`,
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
+  });
+
+/** The mesh path of one SOS: tourist (SOS) -> numbered relays -> the phone that uploaded it. */
+export function RouteLayer({ points }: { points: HopPoint[] }) {
+  const pts = located(points);
+  if (pts.length === 0) return null;
+  const line = pts.map((p) => p.pos);
+  return (
+    <>
+      {line.length > 1 && (
+        <>
+          <Polyline positions={line} pathOptions={{ color: "#ffffff", weight: 8, opacity: 0.9 }} interactive={false} />
+          <Polyline positions={line} className="route-line" pathOptions={{ weight: 4 }} interactive={false} />
+        </>
+      )}
+      {pts.slice(1).map((p, i) => {
+        const a = pts[i].pos;
+        const b = p.pos;
+        if (distanceM(a, b) < 1) return null;
+        return (
+          <Marker
+            key={`arrow-${p.index}`}
+            position={[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]}
+            icon={arrowIcon(bearing(a, b))}
+            interactive={false}
+            keyboard={false}
+          />
+        );
+      })}
+      {pts.map((p, i) => (
+        <Marker key={`hop-${p.index}`} position={p.pos} icon={hopIcon(p)} zIndexOffset={1000 + p.index} alt={p.label}>
+          <Tooltip direction="top" offset={[0, -14]}>
+            <strong>{p.kind === "sender" ? "Hop 0 · SOS raised" : `Hop ${p.index} · ${p.kind === "uploader" ? "uploaded to server" : "relay"}`}</strong>
+            <br />
+            {p.label} · {fmtClock(p.at)}
+            {i > 0 && (
+              <>
+                <br />
+                {fmtDistance(distanceM(pts[i - 1].pos, p.pos))} from previous point
+              </>
+            )}
+          </Tooltip>
+        </Marker>
+      ))}
+    </>
+  );
+}
+
+export { HOP_COLOR };

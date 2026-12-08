@@ -42,6 +42,14 @@ async def _signature_ok(db: AsyncDatabase, fields: SignedFields, sig: str) -> bo
     return False
 
 
+def _coarse(hop: dict) -> dict:
+    """Relays are other tourists: keep their position only to ~100 m (3 decimals)."""
+    out = {"node": hop["node"], "at_ms": hop["at_ms"], "lat": None, "lon": None}
+    if hop.get("lat") is not None and hop.get("lon") is not None:
+        out["lat"], out["lon"] = round(hop["lat"], 3), round(hop["lon"], 3)
+    return out
+
+
 async def accept_sos(
     db: AsyncDatabase,
     fields: SignedFields,
@@ -51,6 +59,7 @@ async def accept_sos(
     hop_count: int = 0,
     relayed_by: str | None = None,
     battery_pct: int | None = None,
+    route: list[dict] | None = None,
     now: float | None = None,
 ) -> IntakeResult:
     s = get_settings()
@@ -71,6 +80,8 @@ async def accept_sos(
         "relayed_by": ObjectId(relayed_by) if relayed_by else None,
         "received_at": received_at,
     }
+    if route:
+        delivery["route"] = [_coarse(h) for h in route[:16]]
     sos_id = str(fields.sos_id)
 
     existing = await db.sos_events.find_one({"sos_id": sos_id}, {"_id": 1, "status": 1})

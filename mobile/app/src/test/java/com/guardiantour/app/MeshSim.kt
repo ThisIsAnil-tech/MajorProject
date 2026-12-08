@@ -14,6 +14,7 @@ class MeshSim(var now: Long = 1_000_000_000L) {
     inner class Node(val name: String, var internet: Boolean, val uplink: Uplink?) : MeshLink {
         val delivered = mutableListOf<SosPayload>()
         val acked = mutableListOf<String>()
+        var pos: Pair<Double, Double>? = null
         val router = MeshRouter(
             link = this,
             uplink = uplink ?: Uplink { p -> if (this.internet) { delivered += p; UplinkResult.DELIVERED } else UplinkResult.FAILED },
@@ -21,6 +22,7 @@ class MeshSim(var now: Long = 1_000_000_000L) {
             nodeId = name,
             clock = { now },
             onAck = { acked += it },
+            position = { pos },
         )
         override suspend fun send(endpoint: String, bytes: ByteArray): Boolean {
             if (endpoint !in (links[name] ?: emptySet())) return false

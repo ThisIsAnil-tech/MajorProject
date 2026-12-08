@@ -90,6 +90,7 @@ async def submit_sos(body: SosIn, user: OptionalUser, tasks: BackgroundTasks) ->
             hop_count=hop_count,
             relayed_by=relayed_by,
             battery_pct=body.battery_pct,
+            route=[h.model_dump() for h in body.route] if tier == Tier.MESH and body.route else None,
         )
     except SosRejected as e:
         raise HTTPException(e.status_code, e.detail) from e

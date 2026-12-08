@@ -62,6 +62,17 @@ data class SosPayload(
     val tier: String = "INTERNET",
     @SerialName("hop_count") val hopCount: Int = 0,
     @SerialName("battery_pct") val batteryPct: Int? = null,
+    /** Mesh relays this copy passed through, in order (unsigned, informational). */
+    val route: List<RouteHop>? = null,
+)
+
+/** One mesh relay: short per-session node id, position rounded to ~100 m, when it received the SOS. */
+@Serializable
+data class RouteHop(
+    val node: String,
+    val lat: Double? = null,
+    val lon: Double? = null,
+    @SerialName("at_ms") val atMs: Long,
 )
 
 @Serializable

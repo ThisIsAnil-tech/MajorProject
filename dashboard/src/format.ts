@@ -5,6 +5,9 @@ const tm = new Intl.DateTimeFormat("en-IN", { timeStyle: "short" });
 
 export const fmtDateTime = (iso: string) => dt.format(new Date(iso));
 export const fmtTime = (iso: string) => tm.format(new Date(iso));
+const clock = new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+/** Time with seconds, for per-hop timings. */
+export const fmtClock = (ms: number) => clock.format(new Date(ms));
 
 export function ago(iso: string, now = Date.now()): string {
   const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));

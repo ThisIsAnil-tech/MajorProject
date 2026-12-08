@@ -11,6 +11,9 @@ Kotlin + Jetpack Compose, minSdk 26 (Android 8), target 36, compileSdk 37.2.
 | 🕸️ Mesh | Relay switch, path to the nearest phone with internet (You → next hop → … → Gateway), nearby phones with Eq. 10 cost, relay activity |
 | ⚙️ Settings | Server, contacts, mesh relay, SMS gateway mode, field-test log, background running, log out |
 
+Login, onboarding, Settings and Emergency contacts use the same cards and colours.
+Relays add themselves (rounded position, time) to SOS they pass on, so the dashboard can draw the hop path.
+
 Screenshots without a device: `./gradlew testDebugUnitTest -Pscreenshots --tests '*ScreenshotTest*'` → `app/build/outputs/roborazzi/`.
 Third-party assets and licences: [THIRD_PARTY.md](THIRD_PARTY.md).
 

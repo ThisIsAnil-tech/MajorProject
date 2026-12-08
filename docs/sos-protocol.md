@@ -29,6 +29,7 @@ reproduce every vector byte-for-byte).
 | `hop_count` | int ≥ 0 | no | Number of mesh relays the packet passed through. `0` when sent directly. |
 | `relayed_by` | user_id or null | no | Account ID of the phone that uploaded a mesh-relayed packet. |
 | `battery_pct` | int 0–100 or null | no | Optional, informational. |
+| `route` | list or null | no | Mesh relays the copy passed through, in order: `{"node": "<per-session hex id>", "lat": .., "lon": .., "at_ms": <phone time, ms>}`. Informational; see §4.3. |
 
 Unsigned fields can be changed by relays; signed fields cannot.
 
@@ -117,6 +118,14 @@ Mesh packets carry the JSON of §4.1 plus a relay header:
 * A relay that has internet uploads the `sos` object to `POST /api/v1/sos`
   with its own login token and sets `relayed_by` to its own user ID; if it has
   only cellular, it sends the §4.2 SMS.
+* Each relay also appends itself to `sos.route` (`node` = its per-session ID, its
+  position rounded to 3 decimals ≈ 100 m or `null` without a fix, `at_ms` = when it
+  received the packet). The dashboard draws this as the hop path.
+  `route` is **not signed**: a relay could fake entries, so it is for visualisation
+  and evaluation only. `at_ms` comes from each phone's own clock, so per-hop times
+  can be off by the clock difference between phones. The server keeps `route` only
+  for mesh uploads, rounds positions again, and drops a malformed `route` rather than
+  rejecting the SOS.
 * Relays never modify signed fields.
 
 Delivery acknowledgement, sent back along the mesh by the relay that uploaded it

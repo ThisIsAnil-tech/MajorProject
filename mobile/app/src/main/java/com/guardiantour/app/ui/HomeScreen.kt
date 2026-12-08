@@ -161,7 +161,7 @@ fun HomeScreen(c: AppContainer, onContacts: () -> Unit) {
             // ---- protection switch ----
             GtCard(
                 "🛡️ Automatic protection",
-                badge = { Switch(checked = state.running, onCheckedChange = { on ->
+                badge = { Switch(checked = state.running, colors = gtSwitchColors(), onCheckedChange = { on ->
                     if (on) launcher.launch(perms) else { c.session.monitoringWanted = false; MonitoringService.stop(ctx) }
                 }) },
             ) {

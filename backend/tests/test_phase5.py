@@ -128,6 +128,8 @@ async def test_stats(client):
     assert s["by_trigger"] == {"SCREAM": 3} and s["by_tier"] == {"INTERNET": 3}
     assert len(s["daily"]) == 7 and s["daily"][-1]["count"] == 3
     assert s["median_ack_s"] is not None and s["median_ack_s"] >= 0
+    assert s["by_hops"] == {"0": 3}
+    assert set(s["median_delivery_s"]) == {"INTERNET"} and s["median_delivery_s"]["INTERNET"] >= 0
 
 
 async def test_staff_admin(client):

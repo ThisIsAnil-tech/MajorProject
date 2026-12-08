@@ -2,6 +2,7 @@ package com.guardiantour.app.mesh
 
 import com.guardiantour.app.eval.FieldLog
 import com.guardiantour.app.data.ApiClient
+import com.guardiantour.app.data.RouteHop
 import com.guardiantour.app.data.SosPayload
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -103,6 +104,8 @@ class MeshRouter(
     private val maxHeld: Int = 200,
     private val maxAgeS: Long = 24 * 3600,
     private val onAck: (sosId: String) -> Unit = {},
+    /** This phone's last known position, added (rounded to ~100 m) to SOS it relays. */
+    private val position: () -> Pair<Double, Double>? = { null },
 ) {
     companion object {
         fun randomNodeId(): String = Random.nextLong().toULong().toString(16).padStart(16, '0').take(8)
@@ -240,7 +243,7 @@ class MeshRouter(
                 return@withLock false
             }
             if (held.size >= maxHeld) evictOldest()
-            val next = p.copy(ttl = p.ttl - 1, path = p.path + nodeId, sos = sos.copy(tier = "MESH", hopCount = sos.hopCount + 1))
+            val next = p.copy(ttl = p.ttl - 1, path = p.path + nodeId, sos = sos.copy(tier = "MESH", hopCount = sos.hopCount + 1, route = (sos.route.orEmpty() + myHop()).takeLast(16)))
             held[sos.sosId] = Held(next, from = from, heldAt = clock())
             persist()
             FieldLog.log("mesh_received", "sos" to sos.sosId, "hop" to next.sos!!.hopCount, "ttl" to next.ttl)
@@ -248,6 +251,12 @@ class MeshRouter(
         }
         if (ackBack) link.send(from, MeshPacket(MeshPacket.ACK, sosId = sos.sosId).encode())
         if (stored) tick()
+    }
+
+    private fun myHop(): RouteHop {
+        val pos = position()
+        fun r(v: Double) = Math.round(v * 1000) / 1000.0
+        return RouteHop(nodeId, pos?.first?.let(::r), pos?.second?.let(::r), clock())
     }
 
     private fun evictOldest() {

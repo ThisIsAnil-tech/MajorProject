@@ -43,6 +43,20 @@ class MeshRouterTest {
         assertEquals(0, sim.nodes["B"]!!.router.stats().waiting)
     }
 
+    @Test fun relaysRecordTheRouteWithCoarsePositions() = runBlocking {
+        val sim = MeshSim()
+        sim.node("A"); sim.node("B"); sim.node("C", internet = true)
+        sim.link("A", "B"); sim.link("B", "C")
+        sim.nodes["B"]!!.pos = 30.7352119 to 79.0668891 // C has no fix yet
+        sim.nodes["A"]!!.router.originate(sos(sim)); sim.run()
+
+        val route = sim.allDelivered.single().route!!
+        assertEquals(listOf("B", "C"), route.map { it.node })
+        assertEquals(30.735, route[0].lat!!, 0.0) // rounded to ~100 m
+        assertEquals(79.067, route[0].lon!!, 0.0)
+        assertEquals(null, route[1].lat)
+    }
+
     @Test fun aStarPrefersTheNeighbourWithInternet() = runBlocking {
         val sim = MeshSim()
         sim.node("A"); sim.node("B"); sim.node("C"); sim.node("G", internet = true)

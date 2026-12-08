@@ -51,6 +51,7 @@ class AppContainer(private val app: Application) {
         hasConnectivity = ::hasInternet,
         store = FileMeshStore(app.filesDir),
         onAck = { id -> outbox.update(id) { it.copy(meshAcked = true) } },
+        position = { MonitorState.flow.value.let { s -> if (s.lat != null && s.lon != null) s.lat to s.lon else null } },
     )
     val comms = CommunicationController(
         outbox,

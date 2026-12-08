@@ -12,6 +12,12 @@ import com.guardiantour.app.data.RiskDto
 import com.guardiantour.app.data.WeatherObs
 import com.guardiantour.app.mesh.MeshRouter
 import com.guardiantour.app.service.MonitorState
+import com.guardiantour.app.ui.AuthScreen
+import com.guardiantour.app.ui.ContactsScreen
+import com.guardiantour.app.ui.CountdownOverlay
+import com.guardiantour.app.ui.OnboardingScreen
+import com.guardiantour.app.sos.SosManager
+import com.guardiantour.app.protocol.Trigger
 import com.guardiantour.app.ui.GuardianTheme
 import com.guardiantour.app.ui.MainTabs
 import org.junit.Assume.assumeTrue
@@ -71,4 +77,25 @@ class ScreenshotTest {
     @Test fun hub() = shoot(0, "1-safety-hub")
     @Test fun risk() = shoot(1, "2-risk")
     @Test fun mesh() = shoot(2, "3-mesh")
+    @Test fun settings() = shoot(3, "4-settings")
+
+    @Test fun login() {
+        compose.setContent { GuardianTheme { AuthScreen(c, onServerSettings = {}) } }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/5-login.png")
+    }
+
+    @Test fun contacts() {
+        compose.setContent { GuardianTheme { ContactsScreen(c, onBack = {}) } }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/6-contacts.png")
+    }
+
+    @Test fun onboarding() {
+        compose.setContent { GuardianTheme { OnboardingScreen {} } }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/7-onboarding.png")
+    }
+
+    @Test fun countdown() {
+        compose.setContent { GuardianTheme { CountdownOverlay(SosManager.Pending(Trigger.SCREAM, 91, 7), onCancel = {}, onSendNow = {}) } }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/8-countdown.png")
+    }
 }

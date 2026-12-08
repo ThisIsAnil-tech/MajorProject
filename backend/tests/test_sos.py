@@ -197,3 +197,41 @@ async def test_responder_workflow(client):
     other = await register(client)
     assert (await client.get(f"/api/v1/sos/{event_id}", headers=other["headers"])).status_code == 404
     assert (await client.get(f"/api/v1/sos/{event_id}", headers=t["headers"])).status_code == 200
+
+
+async def test_mesh_route_stored_coarse_and_returned(client):
+    t, key = await tourist_with_device(client)
+    relay = await register(client, "Relay hiker")
+    body, _ = make_sos(t["user"]["id"], key)
+    route = [
+        {"node": "a91f02c4", "lat": 30.7352119, "lon": 79.0668891, "at_ms": 1_765_000_004_000},
+        {"node": "7c3e55d0", "lat": None, "lon": None, "at_ms": 1_765_000_011_000},
+    ]
+    r = await client.post(
+        "/api/v1/sos", json={**body, "tier": "MESH", "hop_count": 2, "route": route}, headers=relay["headers"]
+    )
+    assert r.status_code == 200, r.text
+    ev = await get_db().sos_events.find_one({"sos_id": body["sos_id"]})
+    stored = ev["deliveries"][0]["route"]
+    assert stored[0] == {"node": "a91f02c4", "lat": 30.735, "lon": 79.067, "at_ms": 1_765_000_004_000}
+    assert stored[1]["lat"] is None
+    staff = await staff_headers(client)
+    out = (await client.get(f"/api/v1/sos/{r.json()['event_id']}", headers=staff)).json()
+    assert [h["node"] for h in out["deliveries"][0]["route"]] == ["a91f02c4", "7c3e55d0"]
+
+
+async def test_route_ignored_for_own_upload_and_validated(client):
+    t, key = await tourist_with_device(client)
+    body, _ = make_sos(t["user"]["id"], key)
+    hop = {"node": "a91f02c4", "lat": 1.0, "lon": 1.0, "at_ms": 1}
+    await client.post("/api/v1/sos", json={**body, "route": [hop]}, headers=t["headers"])
+    ev = await get_db().sos_events.find_one({"sos_id": body["sos_id"]})
+    assert "route" not in ev["deliveries"][0]
+    # a malformed route never blocks the emergency: the SOS is accepted, the route dropped
+    relay = await register(client)
+    for bad_route in ([{**hop, "node": "NOT-HEX"}], [hop] * 17, "x"):
+        bad, _ = make_sos(t["user"]["id"], key)
+        r = await client.post("/api/v1/sos", json={**bad, "route": bad_route}, headers=relay["headers"])
+        assert r.status_code == 200, r.text
+        ev = await get_db().sos_events.find_one({"sos_id": bad["sos_id"]})
+        assert ev["first_tier"] == "MESH" and "route" not in ev["deliveries"][0]

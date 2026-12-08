@@ -102,7 +102,20 @@ function DailyChart({ data }: { data: Stats["daily"] }) {
   );
 }
 
-function BarList({ title, rows }: { title: string; rows: { label: string; value: number }[] }) {
+function BarList({
+  title,
+  rows,
+  fmt = (v) => nf.format(v),
+  share = true,
+  note,
+}: {
+  title: string;
+  rows: { label: string; value: number }[];
+  fmt?: (v: number) => string;
+  /** Show "x% of total" on hover (counts only, not for times). */
+  share?: boolean;
+  note?: string;
+}) {
   const max = Math.max(1, ...rows.map((r) => r.value));
   const total = rows.reduce((s, r) => s + r.value, 0);
   const [hover, setHover] = useState<number | null>(null);
@@ -123,9 +136,9 @@ function BarList({ title, rows }: { title: string; rows: { label: string; value:
             <span className="bar-label">{r.label}</span>
             <span className="bar-track">
               <span className={`bar${hover === i ? " hot" : ""}`} style={{ width: `${(r.value / max) * 100}%` }} />
-              <span className="bar-value">{nf.format(r.value)}</span>
+              <span className="bar-value">{fmt(r.value)}</span>
             </span>
-            {hover === i && (
+            {share && hover === i && (
               <span className="tooltip inline">
                 <strong>{total ? Math.round((r.value / total) * 100) : 0}%</strong> of {nf.format(total)}
               </span>
@@ -133,9 +146,12 @@ function BarList({ title, rows }: { title: string; rows: { label: string; value:
           </li>
         ))}
       </ul>
+      {note && <p className="muted small-text">{note}</p>}
     </section>
   );
 }
+
+const HOP_LABEL: Record<string, string> = { "0": "Direct (no relay)", "1": "1 hop", "2": "2 hops", "3+": "3 or more hops" };
 
 function rowsOf<K extends string>(counts: Record<string, number>, labels: Record<K, string>) {
   return (Object.keys(labels) as K[])
@@ -237,6 +253,24 @@ export default function StatsPage() {
             <BarList title="What triggered the alert" rows={rowsOf(stats.by_trigger, TRIGGER_LABEL as Record<Trigger, string>)} />
             <BarList title="First channel to arrive" rows={rowsOf(stats.by_tier, TIER_LABEL as Record<Tier, string>)} />
             <BarList title="Outcome" rows={rowsOf(stats.by_status, STATUS_LABEL as Record<SosStatus, string>)} />
+          </div>
+          <div className="grid3">
+            <BarList
+              title="Mesh hops of the first copy"
+              rows={Object.keys(HOP_LABEL)
+                .map((k) => ({ label: HOP_LABEL[k], value: stats.by_hops?.[k] ?? 0 }))
+                .filter((r) => r.value > 0)}
+              note="How many phones relayed each alert before it reached the server."
+            />
+            <BarList
+              title="Median time from phone to server"
+              rows={(Object.keys(TIER_LABEL) as Tier[])
+                .filter((t) => stats.median_delivery_s?.[t] !== undefined)
+                .map((t) => ({ label: TIER_LABEL[t], value: stats.median_delivery_s[t] }))}
+              fmt={(v) => duration(v)}
+              share={false}
+              note="SOS created on the phone → received by the server, by the channel that arrived first. Phone clocks can be off by a few seconds."
+            />
           </div>
         </div>
       )}

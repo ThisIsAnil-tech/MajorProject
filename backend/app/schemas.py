@@ -78,6 +78,17 @@ class ContactOut(ContactIn):
 
 
 # ---------- SOS ----------
+class RouteHop(BaseModel):
+    """One mesh relay the SOS passed through (unsigned, informational; docs/sos-protocol.md §4.3)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    node: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{4,16}$")]
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lon: float | None = Field(default=None, ge=-180, le=180)
+    at_ms: int = Field(ge=0)
+
+
 class SosIn(BaseModel):
     """Protocol v1 JSON (docs/sos-protocol.md §4.1)."""
 
@@ -98,6 +109,18 @@ class SosIn(BaseModel):
     hop_count: int = Field(default=0, ge=0, le=16)
     relayed_by: UserId | None = None
     battery_pct: int | None = Field(default=None, ge=0, le=100)
+    route: list[RouteHop] | None = None
+
+    @field_validator("route", mode="before")
+    @classmethod
+    def _route(cls, v: object) -> list[RouteHop] | None:
+        """Extra information only: a bad route is dropped, it must never block the SOS itself."""
+        if not isinstance(v, list) or not v or len(v) > 16:
+            return None
+        try:
+            return [RouteHop.model_validate(h) for h in v]
+        except ValueError:
+            return None
 
     @field_validator("sos_id")
     @classmethod
@@ -122,6 +145,7 @@ class DeliveryOut(BaseModel):
     hop_count: int
     relayed_by: str | None
     received_at: datetime
+    route: list[RouteHop] | None = None
 
 
 class SosEventOut(BaseModel):
@@ -253,3 +277,5 @@ class StatsOut(BaseModel):
     median_ack_s: float | None
     median_resolve_s: float | None
     sms_outbound: dict[str, int]
+    by_hops: dict[str, int] = {}
+    median_delivery_s: dict[str, float] = {}

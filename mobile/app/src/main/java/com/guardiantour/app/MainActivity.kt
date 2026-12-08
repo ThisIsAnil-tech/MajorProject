@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
                                 if (user == null) LaunchedEffect(Unit) { nav.navigate("auth") { popUpTo(0) } }
                                 MainTabs(c, onContacts = { nav.navigate("contacts") })
                             }
-                            composable("contacts") { ContactsScreen(c) }
+                            composable("contacts") { ContactsScreen(c, onBack = { nav.popBackStack() }) }
                             composable("settings") { SettingsScreen(c, onDone = { nav.popBackStack() }) }
                         }
                     }

@@ -2,6 +2,7 @@
 //
 //   backend running (uvicorn) + an admin account, then from dashboard/:
 //   E2E_ADMIN_PHONE=+91... E2E_ADMIN_PASSWORD=... npm run build && npm run e2e
+//   (E2E_TILES=1 loads real OpenStreetMap tiles for nicer screenshots; off by default)
 //
 // It serves dist/ with `vite preview` (which proxies /api to GT_BACKEND_URL),
 // sends a signed SOS like a phone would, and checks that it appears live, that
@@ -97,7 +98,7 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   // map tiles come from the public OSM server; not needed for the test
-  await page.route("**/tile.openstreetmap.org/**", (r) => r.abort());
+  if (!process.env.E2E_TILES) await page.route("**/tile.openstreetmap.org/**", (r) => r.abort());
   const consoleErrors = [];
   page.on("console", (m) => m.type() === "error" && !m.text().includes("ERR_FAILED") && consoleErrors.push(m.text()));
 
@@ -138,12 +139,44 @@ try {
   await row.waitFor({ state: "detached", timeout: 5_000 });
   check(true, "resolved alert leaves the live list");
 
+  console.log("mesh path");
+  // a second tourist phone relayed the SOS through two more phones; each relay added itself to `route`
+  const relay = await call("POST", "/api/v1/auth/register", { name: `Relay ${RUN}`, phone: phone(), password: "e2e-pass-123" });
+  const now = Date.now();
+  const m = {
+    sos_id: randomUUID(), user_id: tourist.user.id, lat: 30.73521, lon: 79.06689, accuracy_m: 15,
+    trigger: "MANUAL", confidence: null, risk: 64, created_at: Math.floor(now / 1000) - 40,
+  };
+  const route = [
+    { node: "a91f02c4", lat: 30.7368, lon: 79.0702, at_ms: now - 33_000 },
+    { node: "7c3e55d0", lat: 30.7391, lon: 79.0741, at_ms: now - 21_000 },
+    { node: "e4b8190a", lat: 30.7420, lon: 79.0779, at_ms: now - 6_000 },
+  ];
+  await call("POST", "/api/v1/sos", { v: 1, ...m, sig: sign(m, key), tier: "MESH", hop_count: 3, route }, relay.access_token);
+  const meshRow = page.locator(".alert-row", { hasText: "SOS button" }).filter({ hasText: TOURIST });
+  await meshRow.waitFor({ timeout: 5_000 });
+  check(await meshRow.getByText("(3 hops)").isVisible(), "live list shows the hop count of a mesh alert");
+  await meshRow.click();
+  await drawer.getByRole("heading", { name: "Mesh path" }).waitFor();
+  check((await drawer.locator(".chain .hop-chip").count()) === 5, "drawer chain: tourist, 3 relays, server");
+  check((await drawer.locator(".hop-table tbody tr").count()) === 5, "hop table has one row per point");
+  check((await page.locator(".leaflet-marker-pane .hop-pin").count()) === 4, "map draws the tourist and the 3 relays");
+  check((await page.locator("path.route-line").count()) === 1, "map draws the hop path line");
+  await page.waitForTimeout(800); // let the map finish flying to the route
+  await page.screenshot({ path: join(SHOTS, "02b-mesh-path.png") });
+
   console.log("history");
   await page.getByRole("link", { name: "History" }).click();
   await page.getByLabel("Search").fill(TOURIST);
   await page.locator("tbody tr", { hasText: TOURIST }).first().waitFor();
   check((await page.locator("tbody tr", { hasText: "Resolved" }).count()) === 1, "history lists the resolved alert");
   await page.screenshot({ path: join(SHOTS, "03-history.png") });
+  await page.locator("tbody tr", { hasText: "SOS button" }).first().click();
+  await page.locator(".route-map .hop-pin").first().waitFor();
+  check((await page.locator(".route-map .hop-pin").count()) === 4, "history drawer shows the hop path on a small map");
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: join(SHOTS, "03b-history-mesh-path.png") });
+  await page.getByRole("button", { name: "Close details" }).click();
 
   console.log("zones");
   await page.getByRole("link", { name: "Risk zones" }).click();
@@ -172,7 +205,10 @@ try {
   const lastBand = page.locator(".chart rect").last();
   await lastBand.hover();
   check(await page.locator(".chart .tooltip").isVisible(), "hovering a day shows its tooltip");
+  check(await page.getByText("Mesh hops of the first copy").isVisible(), "stats show the mesh hop chart");
   await page.screenshot({ path: join(SHOTS, "05-stats.png") });
+  await page.locator(".grid3").last().scrollIntoViewIfNeeded();
+  await page.screenshot({ path: join(SHOTS, "05b-stats-mesh.png") });
   await page.getByRole("button", { name: "Show table" }).click();
   check((await page.locator("table.compact tbody tr").count()) === 7, "table view has one row per day");
 

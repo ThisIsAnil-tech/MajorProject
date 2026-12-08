@@ -84,7 +84,7 @@ fun MeshScreen(c: AppContainer) {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Relay SOS for other tourists", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    Switch(relay, { on -> relay = on; c.session.meshRelay = on; if (on && s.running) MeshService.start(ctx) })
+                    Switch(relay, { on -> relay = on; c.session.meshRelay = on; if (on && s.running) MeshService.start(ctx) }, colors = gtSwitchColors())
                 }
                 Text(
                     when {

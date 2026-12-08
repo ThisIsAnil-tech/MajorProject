@@ -49,7 +49,8 @@ function Login({ onLogin }: { onLogin: (u: User) => void }) {
   return (
     <main className="login">
       <form onSubmit={submit} className="card">
-        <h1>GuardianTour</h1>
+        <img className="login-logo" src="/logo.png" alt="" />
+        <h1 className="brand-name">GuardianTour</h1>
         <p className="muted">Responder dashboard</p>
         <label>
           Phone number
@@ -97,7 +98,13 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <strong className="brand">GuardianTour</strong>
+        <a className="brand" href="#/live" aria-label="GuardianTour home">
+          <img src="/logo.png" alt="" />
+          <span className="brand-text">
+            <span className="brand-name">GuardianTour</span>
+            <span className="brand-tag">Responder dashboard · Edge-AI · Mesh</span>
+          </span>
+        </a>
         <nav>
           {visible.map((p) => (
             <a key={p.id} href={`#/${p.id}`} aria-current={page === p.id ? "page" : undefined}>

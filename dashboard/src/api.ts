@@ -19,11 +19,20 @@ export interface Staff extends User {
   disabled: boolean;
 }
 
+/** One mesh relay a copy passed through (unsigned, informational; docs/sos-protocol.md §4.3). */
+export interface RouteHop {
+  node: string;
+  lat: number | null;
+  lon: number | null;
+  at_ms: number;
+}
+
 export interface Delivery {
   tier: Tier;
   hop_count: number;
   relayed_by: string | null;
   received_at: string;
+  route?: RouteHop[] | null;
 }
 
 export interface Note {
@@ -90,6 +99,8 @@ export interface Stats {
   median_ack_s: number | null;
   median_resolve_s: number | null;
   sms_outbound: Record<string, number>;
+  by_hops: Record<string, number>;
+  median_delivery_s: Record<string, number>;
 }
 
 export interface Risk {
