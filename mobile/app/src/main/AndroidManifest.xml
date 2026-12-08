@@ -37,6 +37,8 @@
 
     <application
         android:name=".GuardianApp"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="GuardianTour"
         android:allowBackup="false"
         android:usesCleartextTraffic="true"
