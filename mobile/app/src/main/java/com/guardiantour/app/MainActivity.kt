@@ -28,7 +28,7 @@ import com.guardiantour.app.ui.CountdownOverlay
 import com.guardiantour.app.ui.GuardianTheme
 import com.guardiantour.app.ui.MainTabs
 import com.guardiantour.app.ui.OnboardingScreen
-import com.guardiantour.app.ui.SettingsScreen
+import com.guardiantour.app.ui.CustomScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -68,13 +68,13 @@ class MainActivity : ComponentActivity() {
                         !onboarded -> OnboardingScreen { c.session.onboarded = true; onboarded = true }
                         else -> NavHost(nav, startDestination = if (user == null) "auth" else "home", modifier = m) {
                             composable("auth") { if (user != null) LaunchedEffect(Unit) { nav.navigate("home") { popUpTo(0) } }
-                                AuthScreen(c, onServerSettings = { nav.navigate("settings") }) }
+                                AuthScreen(c, onCustom = { nav.navigate("settings") }) }
                             composable("home") {
                                 if (user == null) LaunchedEffect(Unit) { nav.navigate("auth") { popUpTo(0) } }
                                 MainTabs(c, onContacts = { nav.navigate("contacts") })
                             }
                             composable("contacts") { ContactsScreen(c, onBack = { nav.popBackStack() }) }
-                            composable("settings") { SettingsScreen(c, onDone = { nav.popBackStack() }) }
+                            composable("settings") { CustomScreen(c, onDone = { nav.popBackStack() }) }
                         }
                     }
                 }

@@ -78,9 +78,13 @@ class ScreenshotTest {
     @Test fun risk() = shoot(1, "2-risk")
     @Test fun mesh() = shoot(2, "3-mesh")
     @Test fun settings() = shoot(3, "4-settings")
+    @Test fun custom() {
+        compose.setContent { GuardianTheme { com.guardiantour.app.ui.CustomScreen(c, onDone = {}) } }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/9-custom.png")
+    }
 
     @Test fun login() {
-        compose.setContent { GuardianTheme { AuthScreen(c, onServerSettings = {}) } }
+        compose.setContent { GuardianTheme { AuthScreen(c, onCustom = {}) } }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/5-login.png")
     }
 

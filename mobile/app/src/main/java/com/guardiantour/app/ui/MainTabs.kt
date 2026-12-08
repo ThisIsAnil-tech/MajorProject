@@ -34,7 +34,7 @@ fun MainTabs(c: AppContainer, onContacts: () -> Unit, initialTab: Int = 0) {
                 0 -> HomeScreen(c, onContacts)
                 1 -> RiskScreen(c)
                 2 -> MeshScreen(c)
-                else -> SettingsScreen(c, onContacts = onContacts)
+                else -> SettingsScreen(c)
             }
         }
         HorizontalDivider(color = g.border)

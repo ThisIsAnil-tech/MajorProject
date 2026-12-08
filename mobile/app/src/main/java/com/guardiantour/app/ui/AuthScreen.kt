@@ -2,9 +2,16 @@ package com.guardiantour.app.ui
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.guardiantour.app.R
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,8 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -32,7 +37,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -44,30 +48,8 @@ import com.guardiantour.app.data.LoginReq
 import com.guardiantour.app.data.RegisterReq
 import kotlinx.coroutines.launch
 
-/** Two-way segmented control (Log in | Create account). */
 @Composable
-private fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    val g = LocalGt.current
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(g.chip).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        options.forEachIndexed { i, label ->
-            val on = i == selected
-            Box(
-                Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(11.dp))
-                    .background(if (on) g.surface else Color.Transparent)
-                    .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) }),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(label, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, color = if (on) g.primary else g.textSecondary, fontSize = 14.sp)
-            }
-        }
-    }
-}
-
-@Composable
-fun AuthScreen(c: AppContainer, onServerSettings: () -> Unit) {
+fun AuthScreen(c: AppContainer, onCustom: () -> Unit) {
     val g = LocalGt.current
     val ctx = LocalContext.current
     var tab by remember { mutableStateOf(0) }
@@ -79,11 +61,17 @@ fun AuthScreen(c: AppContainer, onServerSettings: () -> Unit) {
     val scope = rememberCoroutineScope()
 
     Column(
-        Modifier.fillMaxSize().background(g.bg).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        Modifier.fillMaxSize().background(g.bg).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        LogoTile(96.dp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { BrochureButton() }
+        Image(
+            painterResource(R.drawable.login_hero),
+            contentDescription = "Tourists travelling safely around the globe",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(220.dp).clip(CircleShape).background(Color.White).border(1.dp, g.border, CircleShape),
+        )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 "GuardianTour",
@@ -96,7 +84,7 @@ fun AuthScreen(c: AppContainer, onServerSettings: () -> Unit) {
         }
 
         GtCard(title = null) {
-            Segmented(listOf("Log in", "Create account"), tab) { tab = it; error = null }
+            GtSegmented(listOf("Log in", "Create account"), tab) { tab = it; error = null }
             if (tab == 1) GtField(name, { name = it }, "Your name")
             GtField(phone, { phone = it.filter { ch -> ch.isDigit() || ch == '+' } }, "Phone (with country code)", keyboard = KeyboardType.Phone)
             GtField(password, { password = it }, if (tab == 1) "Password (min 8 characters)" else "Password", keyboard = KeyboardType.Password, password = true)
@@ -121,13 +109,22 @@ fun AuthScreen(c: AppContainer, onServerSettings: () -> Unit) {
             }
         }
 
-        TextButton(onClick = onServerSettings) { Text("⚙️ Server: ${c.session.serverUrl}", color = g.primary) }
         TextButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:112"))) }) {
             Text("📞 In danger right now? Call 112", color = g.danger, fontWeight = FontWeight.SemiBold)
         }
+        OutlinedButton(
+            onClick = onCustom,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            modifier = Modifier.height(34.dp),
+        ) { Text("⚙️ Custom", fontSize = 13.sp, color = g.primary, fontWeight = FontWeight.SemiBold) }
+        Text(
+            "Server: ${c.session.serverUrl}",
+            fontSize = 11.sp, color = g.textSecondary, textAlign = TextAlign.Center,
+        )
         Text(
             "Monitoring runs on this phone. Audio never leaves it.",
             fontSize = 12.sp, color = g.textSecondary, textAlign = TextAlign.Center,
         )
+        CreatorCard()
     }
 }

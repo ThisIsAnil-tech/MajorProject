@@ -58,6 +58,19 @@ private fun ContactRow(ct: ContactDto, onRemove: () -> Unit) {
 @Composable
 fun ContactsScreen(c: AppContainer, onBack: (() -> Unit)? = null) {
     val g = LocalGt.current
+    Column(Modifier.fillMaxSize().background(g.bg)) {
+        SubPageHeader("Emergency contacts", onBack)
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) { ContactsContent(c) }
+    }
+}
+
+/** The contact list and the add form (used by the Contacts page and the Settings tab). */
+@Composable
+fun ContactsContent(c: AppContainer) {
+    val g = LocalGt.current
     var contacts by remember { mutableStateOf<List<ContactDto>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
@@ -66,7 +79,7 @@ fun ContactsScreen(c: AppContainer, onBack: (() -> Unit)? = null) {
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
-    fun explain(e: Throwable) = if (c.api.isNetworkError(e)) "Cannot reach the server (${c.session.serverUrl}). Check Settings → Server." else e.message
+    fun explain(e: Throwable) = if (c.api.isNetworkError(e)) "Cannot reach the server (${c.session.serverUrl}). Check Settings → Custom." else e.message
 
     suspend fun load() {
         runCatching { c.api.contacts() }.onSuccess { contacts = it; error = null }.onFailure { error = explain(it) }
@@ -74,12 +87,8 @@ fun ContactsScreen(c: AppContainer, onBack: (() -> Unit)? = null) {
     }
     LaunchedEffect(Unit) { load() }
 
-    Column(Modifier.fillMaxSize().background(g.bg)) {
-        SubPageHeader("Emergency contacts", onBack)
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        run {
             GtCard("👥 Your contacts", badge = { Badge("${contacts.size} / $MAX_CONTACTS", if (contacts.isEmpty()) Tone.WARN else Tone.NEUTRAL) }) {
                 Hint("They get an SMS with your location when an SOS is sent, and another when it is resolved.")
                 when {
