@@ -50,6 +50,7 @@ GOOGLE COLAB  (Runtime -> Change runtime type -> GPU)
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import json
 import re
@@ -74,6 +75,7 @@ DB_FLOOR = 10 * np.log10(AMIN)  # -100
 GATE_DBFS = -50.0  # the app skips the model when the loudest 100 ms is quieter than this
 LABELS_DISTRESS = {"glass_break": "GLASS_BREAK", "screaming": "SCREAM"}
 AUDIO_EXT = {".wav", ".mp3", ".flac", ".ogg", ".m4a"}
+PREP_VERSION = 2
 APP_THRESHOLDS = (0.75, 0.59, 0.35)  # app threshold at zone risk 0, 40 and 100
 
 
@@ -287,26 +289,28 @@ def build(clips, idx, labels, train: bool, rng, copies: int):
             if clips[i][1] == bg:
                 pool += windows(clips[i][2], SR * 2, False)
     xs, ys = [], []
-    for i in idx:
+    for n_done, i in enumerate(idx):
+        if n_done % 500 == 0:
+            print(f"  {'train' if train else 'eval'} features: {n_done}/{len(idx)} recordings, {len(xs)} windows", flush=True)
         _, lbl, y = clips[i]
         for w in windows(y, step, lbl != bg):
             if lbl != bg and peak_dbfs(w) < GATE_DBFS + 10:  # too quiet to be a real scream here
                 w = set_peak(w, rng.uniform(-30, -6))
-            xs.append(features(w))
+            xs.append(features(w).astype(np.float16))  # float16 halves memory; 0.06 dB steps
             ys.append(lbl)
             if not train:
                 continue
             if lbl == bg:  # same background at another volume
-                xs.append(features(set_peak(w, rng.uniform(-90, -3))))
+                xs.append(features(set_peak(w, rng.uniform(-90, -3))).astype(np.float16))
                 ys.append(lbl)
             else:  # distress at different distances, in noise
                 for _ in range(copies):
                     v = set_peak(w, rng.uniform(-35, -3))
                     if pool and rng.random() < 0.8:
                         v = mix(v, pool[rng.integers(len(pool))], rng.uniform(0, 20))
-                    xs.append(features(v))
+                    xs.append(features(v).astype(np.float16))
                     ys.append(lbl)
-    return np.stack(xs)[..., None], np.array(ys)
+    return np.stack(xs), np.array(ys, dtype=np.int64)  # (N, N_MELS, N_FRAMES) float16
 
 
 # ---- Model -----------------------------------------------------------------------------------
@@ -329,26 +333,40 @@ def make_model(n_classes: int):
     return tf.keras.Model(inp, layers.Dense(n_classes, activation="softmax")(x))
 
 
-def spec_augment(x, y):
-    """Random time / frequency masks, filled with silence (-100 dB), plus a small level shift."""
+def spec_augment_np(xb: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    """Random time / frequency masks filled with silence (-100 dB), plus a small level shift."""
+    for k in range(len(xb)):
+        f0, fw = rng.integers(0, N_MELS - 8), rng.integers(0, 8)
+        t0, tw = rng.integers(0, N_FRAMES - 20), rng.integers(0, 20)
+        xb[k, f0 : f0 + fw, :] = DB_FLOOR
+        xb[k, :, t0 : t0 + tw] = DB_FLOOR
+        xb[k] += rng.uniform(-3.0, 3.0)  # microphones differ by a few dB
+    return np.maximum(xb, DB_FLOOR)
+
+
+def balanced_batches(x, y, n_classes, batch, steps, seed):
+    """Batches that draw every class equally often, built from the float16 array on the fly,
+    so the training set is never copied (the old tf.data version ran Colab out of memory)."""
     import tensorflow as tf
 
-    f0 = tf.random.uniform([], 0, N_MELS - 8, tf.int32)
-    t0 = tf.random.uniform([], 0, N_FRAMES - 20, tf.int32)
-    fm = tf.logical_or(tf.range(N_MELS) < f0, tf.range(N_MELS) >= f0 + tf.random.uniform([], 0, 8, tf.int32))
-    tm = tf.logical_or(tf.range(N_FRAMES) < t0, tf.range(N_FRAMES) >= t0 + tf.random.uniform([], 0, 20, tf.int32))
-    m = tf.cast(fm[:, None] & tm[None, :], x.dtype)[..., None]
-    x = x + tf.random.uniform([], -3.0, 3.0)  # microphones differ by a few dB
-    return tf.maximum(x * m + DB_FLOOR * (1 - m), DB_FLOOR), y
+    base = getattr(tf.keras.utils, "PyDataset", None) or tf.keras.utils.Sequence
 
+    class Balanced(base):
+        def __init__(self):
+            super().__init__()
+            self.idx = [np.where(y == c)[0] for c in range(n_classes)]
+            self.rng = np.random.default_rng(seed)
 
-def balanced(x, y, n_classes, batch, seed):
-    import tensorflow as tf
+        def __len__(self):
+            return steps
 
-    per = [tf.data.Dataset.from_tensor_slices((x[y == c], y[y == c])).shuffle(8192, seed=seed).repeat()
-           for c in range(n_classes)]  # fmt: skip
-    ds = tf.data.Dataset.sample_from_datasets(per, weights=[1 / n_classes] * n_classes, seed=seed)
-    return ds.map(spec_augment, num_parallel_calls=tf.data.AUTOTUNE).batch(batch).prefetch(tf.data.AUTOTUNE)
+        def __getitem__(self, _):
+            cls = self.rng.integers(n_classes, size=batch)
+            pick = np.array([self.idx[c][self.rng.integers(len(self.idx[c]))] for c in cls])
+            xb = spec_augment_np(x[pick].astype(np.float32), self.rng)
+            return xb[..., None], y[pick]
+
+    return Balanced()
 
 
 # ---- Checks ----------------------------------------------------------------------------------
@@ -402,15 +420,14 @@ def probe_suite(run: Runner, rng) -> list[dict]:
     return rows
 
 
-def file_test(run: Runner, clips, idx, labels) -> dict:
+def file_test(run: Runner, test_clips, labels) -> dict:
     """App simulation on whole test recordings."""
     bg = labels.index("background")
     res = {}
     for th in APP_THRESHOLDS:
         bg_sec = bg_alarms = d_files = d_hit = 0
-        for i in idx:
-            _, lbl, y = clips[i]
-            if clips[i][0].startswith("synth:"):
+        for sid, lbl, y in test_clips:
+            if sid.startswith("synth:"):
                 continue
             a = run.alarms(y, th)
             if lbl == bg:
@@ -459,6 +476,13 @@ def try_file(model_dir: Path, wav: Path) -> int:
     return 0
 
 
+def prepared_path(a) -> Path:
+    """Cache file for the prepared features; the name changes when the data or settings change."""
+    files = sorted(f"{p.relative_to(a.data)}:{p.stat().st_size}" for p in a.data.rglob("*") if p.suffix.lower() in AUDIO_EXT)
+    key = json.dumps([files, a.esc50, a.synthetic, a.copies, a.seed, PREP_VERSION])
+    return a.cache / f"prepared_{hashlib.sha1(key.encode()).hexdigest()[:12]}.npz"
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Retrain the GuardianTour distress audio model.")
     ap.add_argument("--data", type=Path, help="folder with background/, screaming/, glass_break/")
@@ -484,23 +508,40 @@ def main(argv=None) -> int:
     rng = np.random.default_rng(a.seed)
     a.out.mkdir(parents=True, exist_ok=True)
 
-    print("loading audio ...")
-    labels, clips = load_clips(a.data, a.esc50, a.cache)
-    real = Counter(labels[c[1]] for c in clips)
-    add_synthetic(clips, labels, rng, a.synthetic)
-    print("recordings per class:", dict(real), f"+ {a.synthetic * len(SYNTH_KINDS)} generated background clips")
+    prep = prepared_path(a)
+    if prep.exists():
+        print(f"using prepared features from {prep} (delete it to rebuild)")
+        z = np.load(prep, allow_pickle=True)
+        x_tr, y_tr, x_va, y_va, x_te, y_te = (z[k] for k in ("x_tr", "y_tr", "x_va", "y_va", "x_te", "y_te"))
+        labels, real, test_clips = z["meta"].item()["labels"], z["meta"].item()["real"], list(z["test_clips"])
+    else:
+        print("loading audio ...", flush=True)
+        labels, clips = load_clips(a.data, a.esc50, a.cache)
+        real = dict(Counter(labels[c[1]] for c in clips))
+        add_synthetic(clips, labels, rng, a.synthetic)
+        print("recordings per class:", real, f"+ {a.synthetic * len(SYNTH_KINDS)} generated background clips")
+        tr, va, te = split_by_source(clips, a.seed)
+        x_tr, y_tr = build(clips, tr, labels, True, rng, a.copies)
+        x_va, y_va = build(clips, va, labels, False, rng, 0)
+        x_te, y_te = build(clips, te, labels, False, rng, 0)
+        test_clips = [clips[i] for i in te]
+        del clips
+        prep.parent.mkdir(parents=True, exist_ok=True)
+        tc = np.empty(len(test_clips), dtype=object)
+        tc[:] = test_clips
+        np.savez(prep, x_tr=x_tr, y_tr=y_tr, x_va=x_va, y_va=y_va, x_te=x_te, y_te=y_te,
+                 meta=np.array({"labels": labels, "real": real}, dtype=object), test_clips=tc)  # fmt: skip
+        print(f"saved prepared features to {prep} (a rerun skips loading)")
     for lbl, n in real.items():
         if n < 40:
             print(f"WARNING: only {n} '{lbl}' recordings. Aim for 100+ per class; results will be shaky.")
-
-    tr, va, te = split_by_source(clips, a.seed)
-    x_tr, y_tr = build(clips, tr, labels, True, rng, a.copies)
-    x_va, y_va = build(clips, va, labels, False, rng, 0)
-    x_te, y_te = build(clips, te, labels, False, rng, 0)
     for name, yy in (("train", y_tr), ("val", y_va), ("test", y_te)):
         print(f"{name:5s} windows", dict(Counter(labels[v] for v in yy)))
     if any(not (y_tr == i).any() or not (y_te == i).any() for i in range(len(labels))):
         sys.exit("A class is missing from train or test: add more recordings.")
+    x_va32 = x_va.astype(np.float32)[..., None]
+    x_te32 = x_te.astype(np.float32)[..., None]
+    print(f"training set: {x_tr.nbytes / 1e9:.1f} GB in memory", flush=True)
 
     model = make_model(len(labels))
     model.compile(optimizer=tf.keras.optimizers.Adam(1e-3), loss="sparse_categorical_crossentropy", metrics=["accuracy"])
@@ -513,7 +554,7 @@ def main(argv=None) -> int:
             self.best, self.w, self.wait = -1.0, None, 0
 
         def on_epoch_end(self, epoch, logs=None):
-            f1 = f1_score(y_va, self.model.predict(x_va, verbose=0).argmax(1), average="macro")
+            f1 = f1_score(y_va, self.model.predict(x_va32, verbose=0).argmax(1), average="macro")
             print(f"  val macro-F1 {f1:.3f}")
             if f1 > self.best:
                 self.best, self.w, self.wait = f1, self.model.get_weights(), 0
@@ -526,10 +567,9 @@ def main(argv=None) -> int:
                 self.model.set_weights(self.w)
 
     model.fit(
-        balanced(x_tr, y_tr, len(labels), a.batch, a.seed),
-        steps_per_epoch=max(100, len(y_tr) // a.batch),
+        balanced_batches(x_tr, y_tr, len(labels), a.batch, min(1000, max(100, len(y_tr) // a.batch)), a.seed),
         epochs=a.epochs,
-        validation_data=(x_va, y_va),
+        validation_data=(x_va32, y_va),
         callbacks=[Best(), tf.keras.callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=3, min_lr=1e-5)],
         verbose=2,
     )
@@ -539,14 +579,14 @@ def main(argv=None) -> int:
     tfl = conv.convert()
     run = Runner(tfl, labels)
 
-    p_te = np.stack([run.probs(x[..., 0]) for x in x_te])
-    agree = float((p_te.argmax(1) == model.predict(x_te, verbose=0).argmax(1)).mean())
+    p_te = np.stack([run.probs(x.astype(np.float32)) for x in x_te])
+    agree = float((p_te.argmax(1) == model.predict(x_te32, verbose=0).argmax(1)).mean())
     report = {
         "labels": labels,
         "recordings": dict(real),
         "test_windows": window_metrics(p_te, y_te, labels),
         "tflite_vs_keras_agreement": round(agree, 4),
-        "app_simulation_on_test_files": file_test(run, clips, te, labels),
+        "app_simulation_on_test_files": file_test(run, test_clips, labels),
         "probes": probe_suite(run, np.random.default_rng(1)),
     }
     bad = [p for p in report["probes"] if not p["gated"] and p["distress"] >= min(APP_THRESHOLDS)]
