@@ -36,7 +36,7 @@ class ModelFeaturesTest {
             val actual = normaliseFeatures(cfg, mel.compute(samples))
             var worst = 0f
             for (m in expected.indices) for (t in expected[m].indices) worst = maxOf(worst, abs(expected[m][t] - actual[m][t]))
-            println("${case.jsonObject["name"]}: max |diff| = $worst (standardised units)")
+            println("${case.jsonObject["name"]}: max |diff| = $worst (feature units)")
             assertTrue("features differ from training by $worst", worst < 0.01f)
         }
     }

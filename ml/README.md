@@ -50,7 +50,28 @@ phones) instead of `MIC`. Every inference line in the field log has `level_dbfs`
 quiet and tonal background windows (fans, chargers, beeps, ringtones) in the
 background class.
 
-## Retraining (use `train_audio_model.py`)
+## Retraining (use `retrain_distress_model.py`, 2026-12-09)
+
+`retrain_distress_model.py` replaces the per-window standardised features with absolute
+log-Mel (dB re full scale), so the model can hear that silence is quiet. It adds thousands of
+generated hard negatives (silence, hiss, fan, hum, tones, beeps, ringtone melodies, sweeps,
+clicks) at many levels, trains screams at random volumes and in noise, and refuses to export
+a model that calls any of those probe sounds distress or that misses most test screams.
+The app needs no code change: the config it writes says `db_ref "1.0"`, `top_db null`,
+`normalization "none"`, and the model rescales its input itself.
+
+Colab: open `retrain_colab.ipynb`, or
+
+```bash
+!pip install -q librosa soundfile scikit-learn
+!python retrain_distress_model.py --data /content/drive/MyDrive/dataset --out /content/out --esc50
+!python retrain_distress_model.py --try /content/out my_recording.wav   # second-by-second check
+```
+
+Copy `distress_audio_model.tflite` and `model_config.json` into `ml/models/`, then run
+`python ml/tools/gen_model_fixture.py` and rebuild the app.
+
+## Older script (`train_audio_model.py`, per-window standardised features)
 
 After retraining, also run `python ml/tools/gen_model_fixture.py` so the app test checks the new config.
 

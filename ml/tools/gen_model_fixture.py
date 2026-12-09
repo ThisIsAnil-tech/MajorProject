@@ -14,13 +14,15 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "ml"))
-import train_audio_model as t
-
 cfg = json.loads((ROOT / "ml/models/model_config.json").read_text())
+if cfg.get("normalization") == "none":  # absolute log-Mel model from retrain_distress_model.py
+    import retrain_distress_model as t
+else:  # older per-window standardised model from train_audio_model.py
+    import train_audio_model as t
 for key, val in (("sample_rate", t.SR), ("n_fft", t.N_FFT), ("hop_length", t.HOP), ("n_mels", t.N_MELS),
-                 ("n_frames", t.N_FRAMES), ("normalization", t.NORMALIZATION)):  # fmt: skip
+                 ("n_frames", t.N_FRAMES)):  # fmt: skip
     if cfg[key] != val:
-        sys.exit(f"model_config.json {key}={cfg[key]} but train_audio_model.py uses {val}")
+        sys.exit(f"model_config.json {key}={cfg[key]} but {t.__name__}.py uses {val}")
 
 n = t.WINDOW
 sr = t.SR
