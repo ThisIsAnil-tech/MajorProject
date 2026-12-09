@@ -42,6 +42,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4  # caches downloaded dependencies between runs
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -57,7 +58,11 @@ jobs:
         working-directory: mobile
         env:
           GT_BACKEND_URL: http://127.0.0.1:8000
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
+        # One retry: Maven Central sometimes drops a download, which is not a code failure.
+        run: |
+          ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain \
+            || { echo "::warning::Gradle failed, retrying once (possible download hiccup)"; \
+                 ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain; }
       - uses: actions/upload-artifact@v4
         with:
           name: app-debug-apk
