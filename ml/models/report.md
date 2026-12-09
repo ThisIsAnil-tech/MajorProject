@@ -1,37 +1,27 @@
 # Audio model report
 
-Clips and windows per split (split by clip, no leakage):
+Model trained with `ml/retrain_distress_model.py` (absolute log-Mel input, hard negatives,
+level augmentation). Full numbers: [`report.json`](report.json).
 
-| split | background | glass_break | screaming |
-|---|---|---|---|
-| train clips | 2319 | 26 | 615 |
-| train windows | 32362 | 222 | 27348 |
-| val clips | 460 | 8 | 115 |
-| val windows | 3262 | 14 | 863 |
-| test clips | 452 | 6 | 131 |
-| test windows | 3183 | 8 | 963 |
+Recordings: background 3,231 · glass_break 40 · screaming 861 (plus 720 generated hard-negative clips in training).
 
-**Test windows:** 4154  
-Accuracy 0.833, macro-F1 0.727, distress ROC-AUC 0.868, AP 0.711
-
-| class | precision | recall | F1 | support |
-|---|---|---|---|---|
-| background | 0.908 | 0.872 | 0.889 | 3183 |
-| glass_break | 0.625 | 0.625 | 0.625 | 8 |
-| screaming | 0.627 | 0.709 | 0.665 | 963 |
+**Test windows:** 4,437 — accuracy 0.845, macro-F1 0.795, distress ROC-AUC 0.890.
+TFLite vs Keras: same predicted class on 99.8 % of test windows.
 
 Confusion matrix (rows = true, columns = predicted): background, glass_break, screaming
 
-    [2774, 2, 407]
-    [3, 5, 0]
-    [279, 1, 683]
+    [3098, 1, 447]
+    [1, 5, 0]
+    [241, 0, 644]
 
-Single-window distress score vs the app's threshold (the app also needs 2 of 3 windows):
+App simulation on whole test files (2-of-3 rule):
 
-| threshold | recall | false-positive rate |
+| threshold | distress files detected | false alarms per hour of test background |
 |---|---|---|
-| 0.35 | 0.746 | 0.156 |
-| 0.55 | 0.701 | 0.122 |
-| 0.75 | 0.641 | 0.088 |
+| 0.75 | 104/128 (81 %) | 72 |
+| 0.59 | 109/128 (85 %) | 95 |
+| 0.35 | 113/128 (88 %) | 149 |
 
-TFLite vs Keras: same predicted class on 99.9 % of test windows.
+The background test set (1.15 h) is mostly loud, busy clips; silence, steady noise, fans,
+hum, tones, beeps, ringtones, sweeps and clicks all scored below 0.14 in the probe test,
+and anything quieter than -50 dBFS is gated before the model runs.

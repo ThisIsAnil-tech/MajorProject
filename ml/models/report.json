@@ -1,0 +1,491 @@
+{
+  "labels": [
+    "background",
+    "glass_break",
+    "screaming"
+  ],
+  "recordings": {
+    "background": 3231,
+    "glass_break": 40,
+    "screaming": 861
+  },
+  "test_windows": {
+    "windows": 4437,
+    "accuracy": 0.8445,
+    "macro_f1": 0.795,
+    "confusion_matrix(rows=true)": [
+      [
+        3098,
+        1,
+        447
+      ],
+      [
+        1,
+        5,
+        0
+      ],
+      [
+        241,
+        0,
+        644
+      ]
+    ],
+    "distress_roc_auc": 0.8897
+  },
+  "tflite_vs_keras_agreement": 0.998,
+  "app_simulation_on_test_files": {
+    "0.75": {
+      "false_alarms_per_hour": 72.24,
+      "background_hours": 1.15,
+      "distress_files_detected": "104/128",
+      "detection_rate": 0.812
+    },
+    "0.59": {
+      "false_alarms_per_hour": 94.87,
+      "background_hours": 1.15,
+      "distress_files_detected": "109/128",
+      "detection_rate": 0.852
+    },
+    "0.35": {
+      "false_alarms_per_hour": 148.84,
+      "background_hours": 1.15,
+      "distress_files_detected": "113/128",
+      "detection_rate": 0.883
+    }
+  },
+  "probes": [
+    {
+      "sound": "silence",
+      "level_dbfs": -89.4,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "silence",
+      "level_dbfs": -69.2,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "silence",
+      "level_dbfs": -54.3,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "silence",
+      "level_dbfs": -39.2,
+      "gated": false,
+      "distress": 0.001
+    },
+    {
+      "sound": "silence",
+      "level_dbfs": -24.3,
+      "gated": false,
+      "distress": 0.003
+    },
+    {
+      "sound": "silence",
+      "level_dbfs": -14.3,
+      "gated": false,
+      "distress": 0.002
+    },
+    {
+      "sound": "white",
+      "level_dbfs": -80.0,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "white",
+      "level_dbfs": -60.0,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "white",
+      "level_dbfs": -45.0,
+      "gated": false,
+      "distress": 0.001
+    },
+    {
+      "sound": "white",
+      "level_dbfs": -30.0,
+      "gated": false,
+      "distress": 0.002
+    },
+    {
+      "sound": "white",
+      "level_dbfs": -15.0,
+      "gated": false,
+      "distress": 0.002
+    },
+    {
+      "sound": "white",
+      "level_dbfs": -5.6,
+      "gated": false,
+      "distress": 0.0
+    },
+    {
+      "sound": "pink",
+      "level_dbfs": -80.0,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "pink",
+      "level_dbfs": -60.0,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "pink",
+      "level_dbfs": -45.0,
+      "gated": false,
+      "distress": 0.002
+    },
+    {
+      "sound": "pink",
+      "level_dbfs": -30.0,
+      "gated": false,
+      "distress": 0.004
+    },
+    {
+      "sound": "pink",
+      "level_dbfs": -15.0,
+      "gated": false,
+      "distress": 0.001
+    },
+    {
+      "sound": "pink",
+      "level_dbfs": -5.0,
+      "gated": false,
+      "distress": 0.001
+    },
+    {
+      "sound": "brown",
+      "level_dbfs": -80.0,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "brown",
+      "level_dbfs": -60.0,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "brown",
+      "level_dbfs": -45.0,
+      "gated": false,
+      "distress": 0.001
+    },
+    {
+      "sound": "brown",
+      "level_dbfs": -30.0,
+      "gated": false,
+      "distress": 0.005
+    },
+    {
+      "sound": "brown",
+      "level_dbfs": -15.0,
+      "gated": false,
+      "distress": 0.001
+    },
+    {
+      "sound": "brown",
+      "level_dbfs": -5.0,
+      "gated": false,
+      "distress": 0.001
+    },
+    {
+      "sound": "fan",
+      "level_dbfs": -80.0,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "fan",
+      "level_dbfs": -60.0,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "fan",
+      "level_dbfs": -45.0,
+      "gated": false,
+      "distress": 0.001
+    },
+    {
+      "sound": "fan",
+      "level_dbfs": -30.0,
+      "gated": false,
+      "distress": 0.0
+    },
+    {
+      "sound": "fan",
+      "level_dbfs": -15.0,
+      "gated": false,
+      "distress": 0.0
+    },
+    {
+      "sound": "fan",
+      "level_dbfs": -5.1,
+      "gated": false,
+      "distress": 0.0
+    },
+    {
+      "sound": "hum",
+      "level_dbfs": -80.0,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "hum",
+      "level_dbfs": -60.0,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "hum",
+      "level_dbfs": -45.0,
+      "gated": false,
+      "distress": 0.005
+    },
+    {
+      "sound": "hum",
+      "level_dbfs": -30.0,
+      "gated": false,
+      "distress": 0.003
+    },
+    {
+      "sound": "hum",
+      "level_dbfs": -15.0,
+      "gated": false,
+      "distress": 0.001
+    },
+    {
+      "sound": "hum",
+      "level_dbfs": -5.0,
+      "gated": false,
+      "distress": 0.0
+    },
+    {
+      "sound": "tone",
+      "level_dbfs": -80.0,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "tone",
+      "level_dbfs": -60.0,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "tone",
+      "level_dbfs": -45.0,
+      "gated": false,
+      "distress": 0.001
+    },
+    {
+      "sound": "tone",
+      "level_dbfs": -30.0,
+      "gated": false,
+      "distress": 0.008
+    },
+    {
+      "sound": "tone",
+      "level_dbfs": -15.0,
+      "gated": false,
+      "distress": 0.002
+    },
+    {
+      "sound": "tone",
+      "level_dbfs": -5.0,
+      "gated": false,
+      "distress": 0.001
+    },
+    {
+      "sound": "two_tones",
+      "level_dbfs": -80.0,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "two_tones",
+      "level_dbfs": -60.0,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "two_tones",
+      "level_dbfs": -45.0,
+      "gated": false,
+      "distress": 0.004
+    },
+    {
+      "sound": "two_tones",
+      "level_dbfs": -30.0,
+      "gated": false,
+      "distress": 0.003
+    },
+    {
+      "sound": "two_tones",
+      "level_dbfs": -15.0,
+      "gated": false,
+      "distress": 0.0
+    },
+    {
+      "sound": "two_tones",
+      "level_dbfs": -5.1,
+      "gated": false,
+      "distress": 0.006
+    },
+    {
+      "sound": "beeps",
+      "level_dbfs": -80.0,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "beeps",
+      "level_dbfs": -60.0,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "beeps",
+      "level_dbfs": -45.0,
+      "gated": false,
+      "distress": 0.001
+    },
+    {
+      "sound": "beeps",
+      "level_dbfs": -30.0,
+      "gated": false,
+      "distress": 0.076
+    },
+    {
+      "sound": "beeps",
+      "level_dbfs": -15.0,
+      "gated": false,
+      "distress": 0.006
+    },
+    {
+      "sound": "beeps",
+      "level_dbfs": -5.0,
+      "gated": false,
+      "distress": 0.0
+    },
+    {
+      "sound": "ringtone",
+      "level_dbfs": -80.0,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "ringtone",
+      "level_dbfs": -60.0,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "ringtone",
+      "level_dbfs": -45.0,
+      "gated": false,
+      "distress": 0.001
+    },
+    {
+      "sound": "ringtone",
+      "level_dbfs": -30.0,
+      "gated": false,
+      "distress": 0.001
+    },
+    {
+      "sound": "ringtone",
+      "level_dbfs": -15.0,
+      "gated": false,
+      "distress": 0.118
+    },
+    {
+      "sound": "ringtone",
+      "level_dbfs": -5.0,
+      "gated": false,
+      "distress": 0.0
+    },
+    {
+      "sound": "sweep",
+      "level_dbfs": -80.0,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "sweep",
+      "level_dbfs": -60.0,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "sweep",
+      "level_dbfs": -45.0,
+      "gated": false,
+      "distress": 0.133
+    },
+    {
+      "sound": "sweep",
+      "level_dbfs": -30.0,
+      "gated": false,
+      "distress": 0.006
+    },
+    {
+      "sound": "sweep",
+      "level_dbfs": -15.0,
+      "gated": false,
+      "distress": 0.002
+    },
+    {
+      "sound": "sweep",
+      "level_dbfs": -5.0,
+      "gated": false,
+      "distress": 0.0
+    },
+    {
+      "sound": "clicks",
+      "level_dbfs": -80.0,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "clicks",
+      "level_dbfs": -60.0,
+      "gated": true,
+      "distress": 0.0
+    },
+    {
+      "sound": "clicks",
+      "level_dbfs": -45.0,
+      "gated": false,
+      "distress": 0.001
+    },
+    {
+      "sound": "clicks",
+      "level_dbfs": -30.0,
+      "gated": false,
+      "distress": 0.002
+    },
+    {
+      "sound": "clicks",
+      "level_dbfs": -15.4,
+      "gated": false,
+      "distress": 0.081
+    },
+    {
+      "sound": "clicks",
+      "level_dbfs": -5.7,
+      "gated": false,
+      "distress": 0.0
+    }
+  ],
+  "probe_failures": []
+}
